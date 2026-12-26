@@ -1,7 +1,8 @@
 {
-  "Author": "YourName",
+  "Author": "otaconnor",
   "Name": "Snapshot Check",
   "InternalName": "SnapshotCheck",
+  "RepoUrl": "https://github.com/otaconnor/SnapshotCheck",
   "Punchline": "See which buffs and mitigation each hit caught or just missed.",
   "Description": "Adds icons under damage flying text for damage buffs on your attacks and mitigation on damage you take. Choose whether to show the ones that just missed the snapshot or the ones that made it.",
   "Tags": [ "combat", "buffs", "mitigation", "flytext" ]
