@@ -30,7 +30,7 @@ $listing = "$PSScriptRoot/$package/repo.json"
 
 git push -u origin main
 Assert-Success 'Push'
-gh release create $tag "$package/latest.zip" $listing --target (git rev-parse HEAD) --title "Snapshot Check $tag" --generate-notes
+gh release create $tag "$package/latest.zip" $listing --target (git rev-parse HEAD) --title "Will it Kill? - Snapshot Checker $tag" --generate-notes
 Assert-Success 'Release'
 
 Copy-Item $listing repo.json

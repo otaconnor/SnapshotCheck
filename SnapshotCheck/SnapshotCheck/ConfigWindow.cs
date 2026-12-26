@@ -15,7 +15,7 @@ public sealed class ConfigWindow : Window
     private readonly ITextureProvider textures;
     private bool colorChanged;
 
-    public ConfigWindow(Plugin plugin, ITextureProvider textures) : base("Snapshot Check")
+    public ConfigWindow(Plugin plugin, ITextureProvider textures) : base("Will it Kill? - Snapshot Checker")
     {
         this.plugin = plugin;
         this.textures = textures;

@@ -67,7 +67,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
         Commands.AddHandler(Command, new CommandInfo((_, _) => this.configWindow.Toggle())
         {
-            HelpMessage = "Open Snapshot Check settings and recent results.",
+            HelpMessage = "Open Will it Kill? - Snapshot Checker settings and recent results.",
         });
         PluginInterface.UiBuilder.Draw += this.OnDraw;
         PluginInterface.UiBuilder.OpenConfigUi += this.configWindow.Toggle;

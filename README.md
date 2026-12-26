@@ -1,8 +1,8 @@
-# Snapshot Check
+# Will it Kill? - Snapshot Checker
 
 A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FFXIV that shows which damage buffs and mitigation each hit caught, or just missed.
 
-The game decides which buffs apply to a hit at one instant, the snapshot, which is often earlier than when the damage number appears. Snapshot Check adds icons under the damage number, so you can see what counted.
+The game decides which buffs apply to a hit at one instant, the snapshot, which is often earlier than when the damage number appears. Will it Kill? - Snapshot Checker adds icons under the damage number, so you can see what counted.
 
 - **Check for Misses:** marks attacks that landed just after a damage buff ended, and hits you took just after mitigation ended or just before it went up.
 - **Check for Hits:** shows every tracked buff that applied to your attack, and all mitigation that applied to a hit you took.
@@ -22,7 +22,7 @@ You need [XIVLauncher](https://goatcorp.github.io/) with Dalamud enabled.
    https://github.com/otaconnor/SnapshotCheck/releases/latest/download/repo.json
    ```
 
-3. Type `/xlplugins`, search for **Snapshot Check**, and install it.
+3. Type `/xlplugins`, search for **Will it Kill? - Snapshot Checker**, and install it.
 4. Type `/snapshotcheck` to open the settings. **Show example** previews the icons.
 
 If you added the older address below and Dalamud often says "Download failed" for it, replace it with the one above, then delete and reinstall the plugin. Dalamud gets updates from the address a plugin was installed from.

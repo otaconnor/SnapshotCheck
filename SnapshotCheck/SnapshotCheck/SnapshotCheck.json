@@ -1,6 +1,6 @@
 {
   "Author": "otaconnor",
-  "Name": "Snapshot Check",
+  "Name": "Will it Kill? - Snapshot Checker",
   "InternalName": "SnapshotCheck",
   "RepoUrl": "https://github.com/otaconnor/SnapshotCheck",
   "Punchline": "See which buffs and mitigation each hit caught or just missed.",
