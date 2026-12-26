@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -11,6 +11,8 @@ namespace SnapshotCheck;
 
 public sealed class ConfigWindow : Window
 {
+    private const int MaxTextLength = 32;
+
     private readonly Plugin plugin;
     private readonly ITextureProvider textures;
 
@@ -32,6 +34,8 @@ public sealed class ConfigWindow : Window
         ImGui.SameLine();
         this.ModeButton("Check for Hits", CheckMode.Hits);
         this.Slider("Icon size", this.Config.IconHeight, 12f, 64f, "%.0f", v => this.Config.IconHeight = v);
+        this.TextBox("Text for misses", this.Config.MissText, v => this.Config.MissText = v);
+        this.TextBox("Text for hits", this.Config.HitText, v => this.Config.HitText = v);
 
         if (!ImGui.BeginTabBar("tabs"))
             return;
@@ -48,7 +52,46 @@ public sealed class ConfigWindow : Window
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("About"))
+        {
+            DrawAboutTab();
+            ImGui.EndTabItem();
+        }
+
         ImGui.EndTabBar();
+    }
+
+    private static void DrawAboutTab()
+    {
+        ImGui.TextWrapped(
+            "The game decides which buffs and mitigation apply to a hit at one instant, called the snapshot. " +
+            "That is often earlier than when the damage number appears. This plugin checks what was active at the " +
+            "snapshot and adds icons under the damage number.");
+
+        Heading("Check for Misses");
+        ImGui.TextWrapped(
+            "Shows what you just missed. If a damage buff ended shortly before your attack snapshotted, its icon " +
+            "appears under that attack. If mitigation you used ended shortly before an enemy hit snapshotted, its " +
+            "icon appears under the damage you took. The \"Seconds after\" sliders set how recently it must have ended.");
+
+        Heading("Check for Hits");
+        ImGui.TextWrapped(
+            "Shows what worked. Every damage buff that was active when your attack snapshotted appears under that " +
+            "attack, and all of your mitigation that was active when an enemy hit snapshotted appears under the damage " +
+            "you took.");
+
+        Heading("Good to know");
+        ImGui.TextWrapped(
+            "Only abilities ticked in the other tabs are shown, and only mitigation you used yourself. Text for misses " +
+            "and hits goes before the icons; leave it empty to show only icons. Damage over time, pet damage, shields " +
+            "and PvP are not covered.");
+    }
+
+    private static void Heading(string text)
+    {
+        ImGui.Spacing();
+        ImGui.TextColored(ImGuiColors.DalamudViolet, text);
+        ImGui.Separator();
     }
 
     private void DrawDamageTab()
@@ -117,9 +160,7 @@ public sealed class ConfigWindow : Window
             if (buff.Job != job)
             {
                 job = buff.Job;
-                ImGui.Spacing();
-                ImGui.TextColored(ImGuiColors.DalamudViolet, job);
-                ImGui.Separator();
+                Heading(job);
             }
 
             this.DrawBuff(buff, watcher.Icon(i));
@@ -159,6 +200,14 @@ public sealed class ConfigWindow : Window
             return;
         set(value);
         this.Config.Save();
+    }
+
+    private void TextBox(string label, string value, Action<string> set)
+    {
+        if (ImGui.InputTextWithHint(label, "Icons only", ref value, MaxTextLength))
+            set(value);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            this.Config.Save();
     }
 
     /// <summary>The time window only means something when looking for misses.</summary>

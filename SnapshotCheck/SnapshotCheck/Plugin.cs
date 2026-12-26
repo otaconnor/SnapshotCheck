@@ -23,7 +23,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
 {
     private const string Command = "/snapshotcheck";
     private const double TargetMemory = 10;
-    private const string MissedText = "Missed";
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] private static ICommandManager Commands { get; set; } = null!;
@@ -114,7 +113,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
             this.Subtitle([watcher.Icon(0), watcher.Icon(1), watcher.Icon(2)]), 0xFFFFFFFF, 0, 0);
 
     private string Subtitle(uint[] icons) =>
-        (this.Config.Mode == CheckMode.Misses ? MissedText : "") + this.markers.Create(icons, Now);
+        (this.Config.Mode == CheckMode.Misses ? this.Config.MissText : this.Config.HitText) + this.markers.Create(icons, Now);
 
     private void OnDraw()
     {

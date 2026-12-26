@@ -88,6 +88,8 @@ Check("markers are only whitespace", texts.All(string.IsNullOrWhiteSpace));
 Check("text before the marker is measured without it",
     texts.Select((s, i) => m.Read(Utf8("Missed" + s), out var length) is [var b] && b == i && length == 6).All(ok => ok));
 Check("non-ASCII text before the marker", m.Read(Utf8("ミス Missed" + texts[37]), out var bytes) is [37] && bytes == 13);
+Check("custom text ending in spaces keeps its marker",
+    texts.Select((s, i) => m.Read(Utf8("Oops \u3000 " + s), out var length) is [var b] && b == i && length == 9).All(ok => ok));
 Check("terminating zero is ignored", m.Read(Utf8(texts[200] + "\0"), out _) is [200]);
 Check("ordinary text is not a marker", m.Read(Utf8("Example Attack"), out _) == null && m.Read([], out _) == null);
 Check("same icons share a marker", m.Create([37], 0) == texts[37]);

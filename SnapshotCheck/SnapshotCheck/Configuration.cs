@@ -1,14 +1,14 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Dalamud.Configuration;
 
 namespace SnapshotCheck;
 
 public enum CheckMode
 {
-    /// <summary>Show "Missed" and the icons of buffs that ended just before the snapshot.</summary>
+    /// <summary>Show the icons of buffs that ended just before the snapshot.</summary>
     Misses,
 
-    /// <summary>Show only the icons of buffs that were up at the snapshot.</summary>
+    /// <summary>Show the icons of buffs that were up at the snapshot.</summary>
     Hits,
 }
 
@@ -17,6 +17,10 @@ public sealed class Configuration : IPluginConfiguration
     public int Version { get; set; } = 1;
     public CheckMode Mode { get; set; } = CheckMode.Misses;
     public float IconHeight { get; set; } = 24f;
+
+    /// <summary>Shown before the icons in each mode. Empty shows only the icons.</summary>
+    public string MissText { get; set; } = "Missed";
+    public string HitText { get; set; } = "";
 
     public bool Enabled { get; set; } = true;
     public float WindowSeconds { get; set; } = 1f;
