@@ -4,14 +4,16 @@ using System.Collections.Generic;
 namespace SnapshotCheck;
 
 /// <summary>
-/// Holds missed hits until their damage number appears. The server result arrives before the
+/// Holds the icons for a hit until its damage number appears. The server result arrives before the
 /// flying text, which waits for the attack animation to connect.
 /// </summary>
-public sealed class PendingMisses
+public sealed class PendingIcons
 {
-    public const double Lifetime = 5;
+    private const double Lifetime = 5;
 
     private readonly List<(int Damage, string Action, uint[] Icons, double Expires)> pending = [];
+
+    public bool IsEmpty => this.pending.Count == 0;
 
     public void Add(int damage, string action, uint[] icons, double now) =>
         this.pending.Add((damage, action, icons, now + Lifetime));

@@ -14,6 +14,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
@@ -22,7 +23,7 @@ namespace SnapshotCheck;
 public sealed unsafe class Plugin : IDalamudPlugin
 {
     private const string Command = "/snapshotcheck";
-    private const double TargetMemory = 10;
+    private const double EnemyMemory = 10;
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] private static ICommandManager Commands { get; set; } = null!;
@@ -37,14 +38,15 @@ public sealed unsafe class Plugin : IDalamudPlugin
     [PluginService] private static IGameGui GameGui { get; set; } = null!;
     [PluginService] private static ITextureProvider Textures { get; set; } = null!;
 
-    private readonly PendingMisses pending = new();
+    private readonly PendingIcons pending = new();
     private readonly IconMarkers markers = new();
     private readonly IconOverlay overlay;
-    private readonly Dictionary<ulong, double> recentTargets = [];
+
+    /// <summary>When each enemy was last targeted, hit by the player, or hit the player. Never contains the player.</summary>
+    private readonly Dictionary<ulong, double> watchedEnemies = [];
     private readonly WindowSystem windows = new("SnapshotCheck");
     private readonly ConfigWindow configWindow;
     private readonly Hook<ActionEffectHandler.Delegates.Receive> receiveHook;
-    private uint territory;
 
     public Plugin()
     {
@@ -59,11 +61,12 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
         Commands.AddHandler(Command, new CommandInfo((_, _) => this.configWindow.Toggle())
         {
-            HelpMessage = "Open Snapshot Check settings and recent misses.",
+            HelpMessage = "Open Snapshot Check settings and recent results.",
         });
         PluginInterface.UiBuilder.Draw += this.OnDraw;
         PluginInterface.UiBuilder.OpenConfigUi += this.configWindow.Toggle;
         PluginInterface.UiBuilder.OpenMainUi += this.configWindow.Toggle;
+        ClientState.TerritoryChanged += this.OnTerritoryChanged;
         Framework.Update += this.OnUpdate;
         FlyText.FlyTextCreated += this.OnFlyText;
         this.receiveHook.Enable();
@@ -71,9 +74,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     internal Configuration Config { get; }
 
-    internal BuffWatcher DamageBuffs { get; } = new(BuffCatalog.All, Objects, Data);
+    internal BuffWatcher DamageBuffs { get; } = new(BuffCatalog.All, Data);
 
-    internal BuffWatcher Mitigation { get; } = new(MitigationCatalog.All, Objects, Data);
+    internal BuffWatcher Mitigation { get; } = new(MitigationCatalog.All, Data);
 
     /// <summary>Newest first.</summary>
     internal List<string> History { get; } = [];
@@ -88,6 +91,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         this.receiveHook.Dispose();
         FlyText.FlyTextCreated -= this.OnFlyText;
         Framework.Update -= this.OnUpdate;
+        ClientState.TerritoryChanged -= this.OnTerritoryChanged;
         PluginInterface.UiBuilder.OpenMainUi -= this.configWindow.Toggle;
         PluginInterface.UiBuilder.OpenConfigUi -= this.configWindow.Toggle;
         PluginInterface.UiBuilder.Draw -= this.OnDraw;
@@ -122,52 +126,52 @@ public sealed unsafe class Plugin : IDalamudPlugin
         this.windows.Draw();
     }
 
+    private void OnTerritoryChanged(uint territory)
+    {
+        this.DamageBuffs.Tracker.Clear();
+        this.Mitigation.Tracker.Clear();
+        this.pending.Clear();
+        this.markers.Clear();
+        this.watchedEnemies.Clear();
+    }
+
     private void OnUpdate(IFramework framework)
     {
-        if (ClientState.TerritoryType != this.territory)
-        {
-            this.territory = ClientState.TerritoryType;
-            this.DamageBuffs.Tracker.Clear();
-            this.Mitigation.Tracker.Clear();
-            this.pending.Clear();
-            this.markers.Clear();
-            this.recentTargets.Clear();
-        }
-
         var player = Objects.LocalPlayer;
         if (player == null || ClientState.IsPvP)
             return;
 
         var now = Now;
-        this.Observe(player.GameObjectId, (Character*)player.Address, player.EntityId, now);
+        this.Observe(player, player.EntityId, now);
 
-        // Enemy debuffs: watch the current target plus anything that recently hit or was hit by the player.
-        if (Targets.Target is { } target)
-            this.recentTargets[target.GameObjectId] = now;
-        foreach (var (id, seen) in this.recentTargets.ToArray())
+        if (Targets.Target is { } target && target.GameObjectId != player.GameObjectId)
+            this.watchedEnemies[target.GameObjectId] = now;
+        foreach (var (id, seen) in this.watchedEnemies)
         {
-            if (now - seen > TargetMemory)
-                this.recentTargets.Remove(id);
-            else if (id != player.GameObjectId)
-                this.ObserveTarget(id, player.EntityId, now);
+            if (now - seen > EnemyMemory)
+                this.watchedEnemies.Remove(id);
+            else
+                this.ObserveEnemy(id, player.EntityId, now);
         }
 
-        this.DamageBuffs.Tracker.Prune(now, TargetMemory);
-        this.Mitigation.Tracker.Prune(now, TargetMemory);
+        this.DamageBuffs.Tracker.Prune(now, EnemyMemory);
+        this.Mitigation.Tracker.Prune(now, EnemyMemory);
     }
 
-    private void ObserveTarget(ulong id, uint playerId, double now)
+    private void ObserveEnemy(ulong id, uint playerId, double now)
     {
         if (Objects.SearchById(id) is IBattleChara chara)
-            this.Observe(id, (Character*)chara.Address, playerId, now);
+            this.Observe(chara, playerId, now);
     }
 
-    private void Observe(ulong id, Character* chara, uint playerId, double now)
+    private void Observe(IBattleChara chara, uint playerId, double now)
     {
+        var id = chara.GameObjectId;
+        var character = (Character*)chara.Address;
         if (this.Config.Enabled)
-            this.DamageBuffs.Observe(id, chara, playerId, now);
+            this.DamageBuffs.Observe(id, character, playerId, now);
         if (this.Config.MitigationEnabled)
-            this.Mitigation.Observe(id, chara, playerId, now);
+            this.Mitigation.Observe(id, character, playerId, now);
     }
 
     private void OnReceive(
@@ -194,35 +198,32 @@ public sealed unsafe class Plugin : IDalamudPlugin
         uint casterEntityId, ActionEffectHandler.Header* header,
         ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds)
     {
-        const byte actionTypeAction = 1;
-        const uint autoAttackCategory = 1;
         var player = Objects.LocalPlayer;
-        if (player == null || ClientState.IsPvP || header->ActionType != actionTypeAction)
+        if (player == null || ClientState.IsPvP || (ActionType)header->ActionType != ActionType.Action)
             return;
 
-        var outgoing = casterEntityId == player.EntityId;
-        if (outgoing ? !this.Config.Enabled : !this.Config.MitigationEnabled)
-            return;
-
-        var action = Data.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(header->ActionId);
-        var isAuto = action?.ActionCategory.RowId == autoAttackCategory;
-        if (isAuto && !(outgoing ? this.Config.IncludeAutoAttacks : this.Config.MitigationIncludeAutoAttacks))
-            return;
-
-        var now = Now;
-        var name = action?.Name.ExtractText() ?? "";
-        if (outgoing)
-            this.CheckOutgoing(player, name, isAuto, header, effects, targetIds, now);
-        else
-            this.CheckIncoming(player, casterEntityId, name, isAuto, header, effects, targetIds, now);
+        if (casterEntityId == player.EntityId)
+        {
+            if (this.Config.Enabled)
+                this.CheckOutgoing(player, header, effects, targetIds);
+        }
+        else if (this.Config.MitigationEnabled)
+        {
+            this.CheckIncoming(player, casterEntityId, header, effects, targetIds);
+        }
     }
 
     private void CheckOutgoing(
-        IBattleChara player, string action, bool isAuto, ActionEffectHandler.Header* header,
-        ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds, double now)
+        IBattleChara player, ActionEffectHandler.Header* header,
+        ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds)
     {
+        var (action, isAuto) = GetAction(header->ActionId);
+        if (isAuto && !this.Config.IncludeAutoAttacks)
+            return;
+
         // Refresh now rather than trusting the last frame: a buff may have dropped earlier in this one.
-        this.Observe(player.GameObjectId, (Character*)player.Address, player.EntityId, now);
+        var now = Now;
+        this.Observe(player, player.EntityId, now);
         var logged = false;
 
         for (var t = 0; t < header->NumTargets; t++)
@@ -235,53 +236,69 @@ public sealed unsafe class Plugin : IDalamudPlugin
             if (damage.Count == 0)
                 continue;
 
-            this.recentTargets[targetId] = now;
-            this.ObserveTarget(targetId, player.EntityId, now);
+            this.watchedEnemies[targetId] = now;
+            this.ObserveEnemy(targetId, player.EntityId, now);
+            var found = this.FindBuffs(this.DamageBuffs, player.GameObjectId, [targetId], this.Config.WindowSeconds, now);
+            if (found.Count == 0)
+                continue;
+
+            this.QueueIcons(this.DamageBuffs, found, damage, isAuto ? "" : action, now);
 
             // An area attack is one line in the history, however many enemies it hits.
-            logged |= this.Report(
-                this.DamageBuffs, player.GameObjectId, [targetId], this.Config.WindowSeconds,
-                action, isAuto, damage, logged ? null : this.History, now);
+            if (!logged)
+                this.AddHistory(this.History, this.DamageBuffs, found, action);
+            logged = true;
         }
     }
 
     private void CheckIncoming(
-        IBattleChara player, uint casterEntityId, string action, bool isAuto, ActionEffectHandler.Header* header,
-        ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds, double now)
+        IBattleChara player, uint casterEntityId, ActionEffectHandler.Header* header,
+        ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds)
     {
+        // This sees every action by anyone nearby, so rule out the ones that didn't hurt the player first.
+        var index = new Span<GameObjectId>(targetIds, header->NumTargets).IndexOf((GameObjectId)player.GameObjectId);
+        if (index < 0)
+            return;
+
+        var damage = ReadDamage(ref effects[index]);
+        if (damage.Count == 0)
+            return;
+
         var caster = Objects.SearchByEntityId(casterEntityId);
         if (caster is IPlayerCharacter)
             return;
 
-        for (var t = 0; t < header->NumTargets; t++)
-        {
-            ulong targetId = targetIds[t];
-            if (targetId != player.GameObjectId)
-                continue;
-
-            var damage = ReadDamage(ref effects[t]);
-            if (damage.Count == 0)
-                return;
-
-            this.Observe(player.GameObjectId, (Character*)player.Address, player.EntityId, now);
-            if (caster != null)
-                this.recentTargets[caster.GameObjectId] = now;
-            foreach (var id in this.recentTargets.Keys)
-            {
-                if (id != player.GameObjectId)
-                    this.ObserveTarget(id, player.EntityId, now);
-            }
-
-            // Bosses often attack through an invisible helper that doesn't carry debuffs like Reprisal,
-            // so for those look at every enemy being watched instead of the caster.
-            IReadOnlyCollection<ulong> enemies = caster is { IsTargetable: true }
-                ? [caster.GameObjectId]
-                : this.recentTargets.Keys;
-            this.Report(
-                this.Mitigation, player.GameObjectId, enemies, this.Config.MitigationWindowSeconds,
-                action, isAuto, damage, this.MitigationHistory, now);
+        var (action, isAuto) = GetAction(header->ActionId);
+        if (isAuto && !this.Config.MitigationIncludeAutoAttacks)
             return;
-        }
+
+        var now = Now;
+        if (caster != null)
+            this.watchedEnemies[caster.GameObjectId] = now;
+
+        // Bosses often attack through an invisible helper that doesn't carry debuffs like Reprisal,
+        // so for those look at every enemy being watched instead of the caster.
+        IReadOnlyCollection<ulong> enemies = caster is { IsTargetable: true }
+            ? [caster.GameObjectId]
+            : this.watchedEnemies.Keys;
+
+        this.Observe(player, player.EntityId, now);
+        foreach (var id in enemies)
+            this.ObserveEnemy(id, player.EntityId, now);
+
+        var found = this.FindBuffs(this.Mitigation, player.GameObjectId, enemies, this.Config.MitigationWindowSeconds, now);
+        if (found.Count == 0)
+            return;
+
+        this.QueueIcons(this.Mitigation, found, damage, isAuto ? "" : action, now);
+        this.AddHistory(this.MitigationHistory, this.Mitigation, found, action);
+    }
+
+    private static (string Name, bool IsAuto) GetAction(uint actionId)
+    {
+        const uint autoAttackCategory = 1;
+        var action = Data.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(actionId);
+        return (action?.Name.ExtractText() ?? "", action?.ActionCategory.RowId == autoAttackCategory);
     }
 
     private static List<int> ReadDamage(ref ActionEffectHandler.TargetEffects target)
@@ -301,49 +318,52 @@ public sealed unsafe class Plugin : IDalamudPlugin
     }
 
     /// <summary>
-    /// Queues icons for the damage numbers: buffs that just ended, or in Hits mode buffs that are up.
-    /// Returns whether there were any.
+    /// The tracked buffs to show for a hit: ones that just ended, or in Hits mode ones that are up (Late is 0).
     /// </summary>
-    private bool Report(
-        BuffWatcher watcher, ulong playerId, IReadOnlyCollection<ulong> enemyIds, double window, string action, bool isAuto, List<int> damage, List<string>? history, double now)
+    private List<(int Buff, double Late)> FindBuffs(
+        BuffWatcher watcher, ulong playerId, IReadOnlyCollection<ulong> enemyIds, double window, double now)
     {
-        var hits = this.Config.Mode == CheckMode.Hits;
-        var found = Find([playerId]).Where(f => !watcher.Defs[f.Buff].OnTarget)
+        return Find([playerId]).Where(f => !watcher.Defs[f.Buff].OnTarget)
             .Concat(Find(enemyIds).Where(f => watcher.Defs[f.Buff].OnTarget))
             .Where(f => this.Config.IsTracked(watcher.Defs[f.Buff]))
             .ToList();
-        if (found.Count == 0)
-            return false;
-
-        var icons = found.Select(f => watcher.Icon(f.Buff)).ToArray();
-        foreach (var value in damage)
-            this.pending.Add(value, isAuto ? "" : action, icons, now);
-
-        if (history != null)
-        {
-            var line = $"{DateTime.Now:HH:mm:ss}  {(action.Length == 0 ? "(unnamed)" : action)}: " +
-                       string.Join(", ", found.Select(f => watcher.Defs[f.Buff].Name + (hits ? "" : $" (+{f.Late:0.00}s)")));
-            Log.Debug("{Mode}: {Line}", this.Config.Mode, line);
-            history.Insert(0, line);
-            if (history.Count > 50)
-                history.RemoveAt(50);
-        }
-
-        return true;
 
         IEnumerable<(int Buff, double Late)> Find(IReadOnlyCollection<ulong> ids)
         {
-            if (!hits)
+            if (this.Config.Mode == CheckMode.Misses)
                 return watcher.Tracker.RecentlyLostAcross(ids, now, window);
             var active = watcher.Tracker.ActiveAcross(ids, now);
             return Enumerable.Range(0, watcher.Defs.Length).Where(i => (active & (1UL << i)) != 0).Select(i => (i, 0.0));
         }
     }
 
+    private void QueueIcons(
+        BuffWatcher watcher, List<(int Buff, double Late)> found, List<int> damage, string flyTextName, double now)
+    {
+        var icons = found.Select(f => watcher.Icon(f.Buff)).ToArray();
+        foreach (var value in damage)
+            this.pending.Add(value, flyTextName, icons, now);
+    }
+
+    private void AddHistory(
+        List<string> history, BuffWatcher watcher, List<(int Buff, double Late)> found, string action)
+    {
+        var misses = this.Config.Mode == CheckMode.Misses;
+        var line = $"{DateTime.Now:HH:mm:ss}  {(action.Length == 0 ? "(unnamed)" : action)}: " +
+                   string.Join(", ", found.Select(f => watcher.Defs[f.Buff].Name + (misses ? $" (+{f.Late:0.00}s)" : "")));
+        Log.Debug("{Mode}: {Line}", this.Config.Mode, line);
+        history.Insert(0, line);
+        if (history.Count > 50)
+            history.RemoveAt(50);
+    }
+
     private void OnFlyText(
         ref FlyTextKind kind, ref int val1, ref int val2, ref SeString text1, ref SeString text2,
         ref uint color, ref uint icon, ref uint damageTypeIcon, ref float yOffset, ref bool handled)
     {
+        if (this.pending.IsEmpty)
+            return;
+
         if (kind is not (FlyTextKind.Damage or FlyTextKind.DamageDh or FlyTextKind.DamageCrit or FlyTextKind.DamageCritDh
             or FlyTextKind.AutoAttackOrDot or FlyTextKind.AutoAttackOrDotDh
             or FlyTextKind.AutoAttackOrDotCrit or FlyTextKind.AutoAttackOrDotCritDh))

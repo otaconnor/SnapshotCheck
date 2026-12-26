@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../SnapshotCheck/BuffCatalog.cs;../SnapshotCheck/MitigationCatalog.cs;../SnapshotCheck/BuffTracker.cs;../SnapshotCheck/PendingMisses.cs;../SnapshotCheck/IconMarkers.cs" />
+    <Compile Include="../SnapshotCheck/BuffCatalog.cs;../SnapshotCheck/MitigationCatalog.cs;../SnapshotCheck/BuffTracker.cs;../SnapshotCheck/PendingIcons.cs;../SnapshotCheck/IconMarkers.cs" />
   </ItemGroup>
 </Project>

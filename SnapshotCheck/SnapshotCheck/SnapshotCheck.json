@@ -2,7 +2,7 @@
   "Author": "YourName",
   "Name": "Snapshot Check",
   "InternalName": "SnapshotCheck",
-  "Punchline": "See which attacks missed a buff window and which hits missed your mitigation.",
-  "Description": "Shows the icons of missed buffs under your damage flying text when an attack landed just after a damage buff fell off, and the icons of expired mitigation under damage you take.",
+  "Punchline": "See which buffs and mitigation each hit caught or just missed.",
+  "Description": "Adds icons under damage flying text for damage buffs on your attacks and your mitigation on damage you take. Choose whether to show the ones that just missed the snapshot or the ones that made it.",
   "Tags": [ "combat", "buffs", "mitigation", "flytext" ]
 }

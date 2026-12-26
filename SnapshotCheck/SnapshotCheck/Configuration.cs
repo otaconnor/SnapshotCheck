@@ -36,7 +36,7 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, bool> BuffOverrides { get; set; } = [];
 
     public bool IsTracked(BuffDef buff) =>
-        this.BuffOverrides.TryGetValue(buff.Name, out var on) ? on : buff.Kind != BuffKind.Personal;
+        this.BuffOverrides.GetValueOrDefault(buff.Name, buff.Kind != BuffKind.Personal);
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

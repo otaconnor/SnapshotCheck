@@ -70,7 +70,7 @@ var pruned = Expired();
 pruned.Prune(30, 10);
 Check("stale actors are pruned", pruned.RecentlyLost(1, 10.4, 1).Count == 0);
 
-var p = new PendingMisses();
+var p = new PendingIcons();
 p.Add(5000, "Fester", [0, 3], 0);
 Check("different damage does not match", p.Take(5001, "Fester", 1) == null);
 Check("different action does not match", p.Take(5000, "Ruin III", 1) == null);

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Colors;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 
@@ -176,9 +175,8 @@ public sealed class ConfigWindow : Window
         var clicked = ImGui.Checkbox($"##{buff.Name}", ref on);
 
         ImGui.SameLine();
-        var texture = this.textures.GetFromGameIcon(new GameIconLookup(icon)).GetWrapOrEmpty();
-        var height = ImGui.GetFrameHeight();
-        ImGui.Image(texture.Handle, new Vector2(height * texture.Width / texture.Height, height));
+        var texture = this.textures.GetIcon(icon, ImGui.GetFrameHeight(), out var size);
+        ImGui.Image(texture.Handle, size);
         var labelClicked = ImGui.IsItemClicked();
 
         ImGui.SameLine();

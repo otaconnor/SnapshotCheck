@@ -1,6 +1,5 @@
 ﻿using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -80,9 +79,7 @@ public sealed unsafe class IconOverlay(IGameGui gameGui, ITextureProvider textur
 
         foreach (var icon in icons)
         {
-            var texture = textures.GetFromGameIcon(new GameIconLookup(icon)).GetWrapOrEmpty();
-            // Status icons are 3:4, action icons are square.
-            var size = new Vector2(height * texture.Width / texture.Height, height);
+            var texture = textures.GetIcon(icon, height, out var size);
             drawList.AddImage(texture.Handle, position, position + size, Vector2.Zero, Vector2.One, tint);
             position.X += size.X + (2 * scale);
         }

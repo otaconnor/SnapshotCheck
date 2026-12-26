@@ -9,7 +9,7 @@ namespace SnapshotCheck;
 public sealed class BuffTracker
 {
     // If an actor went unobserved for longer than this, we can't say when a buff ended, so we don't guess.
-    public const double MaxGap = 0.5;
+    private const double MaxGap = 0.5;
 
     private sealed class ActorState
     {
@@ -83,8 +83,11 @@ public sealed class BuffTracker
 
     public void Prune(double now, double maxAge)
     {
-        foreach (var id in this.actors.Where(a => now - a.Value.LastSeen > maxAge).Select(a => a.Key).ToArray())
-            this.actors.Remove(id);
+        foreach (var (id, state) in this.actors)
+        {
+            if (now - state.LastSeen > maxAge)
+                this.actors.Remove(id);
+        }
     }
 
     public void Clear() => this.actors.Clear();
