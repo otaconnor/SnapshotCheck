@@ -25,8 +25,14 @@ public sealed class IconMarkers
 
     public string Create(uint[] icons, double now)
     {
-        var id = this.nextId;
-        this.nextId = (id + 1) % (1 << Bits);
+        // Hits on many enemies usually show the same icons. Sharing a marker keeps IDs from running out.
+        var id = this.markers.Where(m => m.Value.Icons.SequenceEqual(icons)).Select(m => m.Key).FirstOrDefault(-1);
+        if (id < 0)
+        {
+            id = this.nextId;
+            this.nextId = (id + 1) % (1 << Bits);
+        }
+
         this.markers[id] = (icons, now + Lifetime);
         return string.Create(Bits, id, (chars, value) =>
         {

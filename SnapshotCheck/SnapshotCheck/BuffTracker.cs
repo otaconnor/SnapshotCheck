@@ -54,10 +54,8 @@ public sealed class BuffTracker
         return result;
     }
 
-    /// <summary>
-    /// The same check when any of several actors could have carried the buff: it must be down on all of them.
-    /// </summary>
-    public List<(int Buff, double Late)> RecentlyLostAcross(IReadOnlyCollection<ulong> actorIds, double now, double window)
+    /// <summary>Buffs that are up now on at least one of the actors, as bits.</summary>
+    public ulong ActiveAcross(IReadOnlyCollection<ulong> actorIds, double now)
     {
         var active = 0UL;
         foreach (var id in actorIds)
@@ -67,6 +65,15 @@ public sealed class BuffTracker
                 active |= state.Active;
         }
 
+        return active;
+    }
+
+    /// <summary>
+    /// <see cref="RecentlyLost"/> when any of several actors could have carried the buff: it must be down on all of them.
+    /// </summary>
+    public List<(int Buff, double Late)> RecentlyLostAcross(IReadOnlyCollection<ulong> actorIds, double now, double window)
+    {
+        var active = this.ActiveAcross(actorIds, now);
         return actorIds.SelectMany(id => this.RecentlyLost(id, now, window))
             .Where(l => (active & (1UL << l.Buff)) == 0)
             .GroupBy(l => l.Buff)

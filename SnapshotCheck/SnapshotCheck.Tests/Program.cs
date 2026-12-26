@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using SnapshotCheck;
 
@@ -58,6 +58,14 @@ var vanished = Expired();
 vanished.Observe(2, 1, 9.5);
 Check("an enemy that vanished with the buff does not hide a miss", vanished.RecentlyLostAcross([1, 2], 10.4, 1).Count == 1);
 
+var up = new BuffTracker();
+up.Observe(1, 0b001, 10);
+up.Observe(2, 0b110, 10);
+up.Observe(3, 0b1000, 9);
+Check("active buffs come only from the given actors", up.ActiveAcross([1], 10) == 0b001);
+Check("active buffs combine across actors, skipping unobserved ones", up.ActiveAcross([1, 2, 3], 10) == 0b111);
+Check("a buff that ended is not active", Expired().ActiveAcross([1], 10) == 0);
+
 var pruned = Expired();
 pruned.Prune(30, 10);
 Check("stale actors are pruned", pruned.RecentlyLost(1, 10.4, 1).Count == 0);
@@ -82,14 +90,18 @@ Check("text before the marker is measured without it",
 Check("non-ASCII text before the marker", m.Read(Utf8("ミス Missed" + texts[37]), out var bytes) is [37] && bytes == 13);
 Check("terminating zero is ignored", m.Read(Utf8(texts[200] + "\0"), out _) is [200]);
 Check("ordinary text is not a marker", m.Read(Utf8("Example Attack"), out _) == null && m.Read([], out _) == null);
-Check("IDs wrap around", m.Create([99], 5) == texts[0] && m.Read(Utf8(texts[0]), out _) is [99]);
+Check("same icons share a marker", m.Create([37], 0) == texts[37]);
+Check("IDs wrap around", m.Create([999], 5) == texts[0] && m.Read(Utf8(texts[0]), out _) is [999]);
 m.Prune(12);
-Check("old markers expire, newer ones stay", m.Read(Utf8(texts[1]), out _) == null && m.Read(Utf8(texts[0]), out _) is [99]);
+Check("old markers expire, newer ones stay", m.Read(Utf8(texts[1]), out _) == null && m.Read(Utf8(texts[0]), out _) is [999]);
 
 foreach (var (label, defs) in new[] { ("damage", BuffCatalog.All), ("mitigation", MitigationCatalog.All) })
 {
     Check($"{label} catalog fits in 64 bits", defs.Length <= 64);
     Check($"{label} status IDs are unique", defs.SelectMany(b => b.StatusIds).GroupBy(i => i).All(g => g.Count() == 1));
+    var headings = defs.Select(b => (b.Kind, b.Job)).ToArray();
+    Check($"{label} jobs each get one heading",
+        headings.Where((h, i) => i == 0 || h != headings[i - 1]).Count() == headings.Distinct().Count());
 }
 
 Check("names are unique across catalogs, which share saved settings",

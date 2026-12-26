@@ -2,11 +2,13 @@
 
 public enum BuffKind { Party, Personal, Tank, Healer, Dps }
 
+/// <param name="Job">Heading in the settings. Entries with the same kind and job must be next to each other.</param>
 /// <param name="StatusIds">Any of these statuses counts as the buff being up.</param>
 /// <param name="OnTarget">The status sits on the enemy rather than on the player.</param>
 /// <param name="OwnOnly">Only counts when the local player or their pet applied it.</param>
 /// <param name="IconAction">Show the icon of this action; 0 shows the icon of the first status.</param>
-public sealed record BuffDef(string Name, BuffKind Kind, uint[] StatusIds, bool OnTarget = false, bool OwnOnly = false,
+public sealed record BuffDef(
+    string Name, BuffKind Kind, string Job, uint[] StatusIds, bool OnTarget = false, bool OwnOnly = false,
     uint IconAction = 0);
 
 public static class BuffCatalog
@@ -17,31 +19,31 @@ public static class BuffCatalog
     // At most 64 entries: the tracker stores them as bits of a ulong.
     public static readonly BuffDef[] All =
     [
-        new("Searing Light", BuffKind.Party, [2703]),
-        new("Battle Litany", BuffKind.Party, [786]),
-        new("Brotherhood", BuffKind.Party, [1185]),
-        new("Arcane Circle", BuffKind.Party, [2599]),
-        new("Embolden", BuffKind.Party, [1239, 1297]),
-        new("Starry Muse", BuffKind.Party, [3685]),
-        new("Divination", BuffKind.Party, [1878]),
-        new("Battle Voice", BuffKind.Party, [141]),
-        new("Radiant Finale", BuffKind.Party, [2964]),
-        new("Technical Finish", BuffKind.Party, [1822]),
-        new("Standard Finish", BuffKind.Party, [1821, 2105]),
-        new("Devilment", BuffKind.Party, [1825]),
-        new("The Balance", BuffKind.Party, [3887]),
-        new("The Spear", BuffKind.Party, [3889]),
-        new("Chain Stratagem", BuffKind.Party, [1221], OnTarget: true),
-        new("Dokumori", BuffKind.Party, [3849], OnTarget: true),
+        new("Chain Stratagem", BuffKind.Party, "Scholar", [1221], OnTarget: true),
+        new("Divination", BuffKind.Party, "Astrologian", [1878]),
+        new("The Balance", BuffKind.Party, "Astrologian", [3887]),
+        new("The Spear", BuffKind.Party, "Astrologian", [3889]),
+        new("Brotherhood", BuffKind.Party, "Monk", [1185]),
+        new("Battle Litany", BuffKind.Party, "Dragoon", [786]),
+        new("Dokumori", BuffKind.Party, "Ninja", [3849], OnTarget: true),
+        new("Arcane Circle", BuffKind.Party, "Reaper", [2599]),
+        new("Battle Voice", BuffKind.Party, "Bard", [141]),
+        new("Radiant Finale", BuffKind.Party, "Bard", [2964]),
+        new("Standard Finish", BuffKind.Party, "Dancer", [1821, 2105]),
+        new("Technical Finish", BuffKind.Party, "Dancer", [1822]),
+        new("Devilment", BuffKind.Party, "Dancer", [1825]),
+        new("Searing Light", BuffKind.Party, "Summoner", [2703]),
+        new("Embolden", BuffKind.Party, "Red Mage", [1239, 1297]),
+        new("Starry Muse", BuffKind.Party, "Pictomancer", [3685]),
 
-        new("Medicated", BuffKind.Personal, [49]),
-        new("Fight or Flight", BuffKind.Personal, [76]),
-        new("No Mercy", BuffKind.Personal, [1831]),
-        new("Raging Strikes", BuffKind.Personal, [125]),
-        new("Riddle of Fire", BuffKind.Personal, [1181]),
-        new("Lance Charge", BuffKind.Personal, [1864]),
-        new("Surging Tempest", BuffKind.Personal, [2677]),
-        new("Trick Attack", BuffKind.Personal, [3254], OnTarget: true, OwnOnly: true),
-        new("Kunai's Bane", BuffKind.Personal, [3906], OnTarget: true, OwnOnly: true),
+        new("Medicated", BuffKind.Personal, "All Jobs", [49]),
+        new("Fight or Flight", BuffKind.Personal, "Paladin", [76]),
+        new("Surging Tempest", BuffKind.Personal, "Warrior", [2677]),
+        new("No Mercy", BuffKind.Personal, "Gunbreaker", [1831]),
+        new("Riddle of Fire", BuffKind.Personal, "Monk", [1181]),
+        new("Lance Charge", BuffKind.Personal, "Dragoon", [1864]),
+        new("Trick Attack", BuffKind.Personal, "Ninja", [3254], OnTarget: true, OwnOnly: true),
+        new("Kunai's Bane", BuffKind.Personal, "Ninja", [3906], OnTarget: true, OwnOnly: true),
+        new("Raging Strikes", BuffKind.Personal, "Bard", [125]),
     ];
 }

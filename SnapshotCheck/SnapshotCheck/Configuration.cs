@@ -3,9 +3,19 @@ using Dalamud.Configuration;
 
 namespace SnapshotCheck;
 
+public enum CheckMode
+{
+    /// <summary>Show "Missed" and the icons of buffs that ended just before the snapshot.</summary>
+    Misses,
+
+    /// <summary>Show only the icons of buffs that were up at the snapshot.</summary>
+    Hits,
+}
+
 public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
+    public CheckMode Mode { get; set; } = CheckMode.Misses;
     public float IconHeight { get; set; } = 24f;
 
     public bool Enabled { get; set; } = true;
