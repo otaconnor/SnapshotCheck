@@ -1,0 +1,28 @@
+[
+    {
+        "Author":  "otaconnor",
+        "Name":  "Snapshot Check",
+        "InternalName":  "SnapshotCheck",
+        "AssemblyVersion":  "0.1.0.0",
+        "Description":  "Adds icons under damage flying text for damage buffs on your attacks and mitigation on damage you take. Choose whether to show the ones that just missed the snapshot or the ones that made it.",
+        "ApplicableVersion":  "any",
+        "RepoUrl":  "https://github.com/otaconnor/SnapshotCheck",
+        "Tags":  [
+                     "combat",
+                     "buffs",
+                     "mitigation",
+                     "flytext"
+                 ],
+        "DalamudApiLevel":  15,
+        "LoadRequiredState":  0,
+        "LoadSync":  false,
+        "CanUnloadAsync":  false,
+        "LoadPriority":  0,
+        "Punchline":  "See which buffs and mitigation each hit caught or just missed.",
+        "AcceptsFeedback":  true,
+        "DownloadLinkInstall":  "https://github.com/otaconnor/SnapshotCheck/releases/download/v0.1.0.0/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/otaconnor/SnapshotCheck/releases/download/v0.1.0.0/latest.zip",
+        "DownloadLinkTesting":  "https://github.com/otaconnor/SnapshotCheck/releases/download/v0.1.0.0/latest.zip",
+        "LastUpdate":  1798274467
+    }
+]
