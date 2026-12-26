@@ -7,6 +7,8 @@ The game decides which buffs apply to a hit at one instant, the snapshot, which 
 - **Check for Misses:** marks attacks that landed just after a damage buff ended, and hits you took just after mitigation ended.
 - **Check for Hits:** shows every tracked buff that applied to your attack, and all mitigation that applied to a hit you took.
 
+Damage buffs and mitigation each have their own mode, so you can check one for misses and the other for hits.
+
 Mitigation counts whether you or an ally used it. You can choose which abilities to track, how recently a buff must have ended, the icon size, and the text before the icons.
 
 ## Install

@@ -44,6 +44,10 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     /// <summary>When each enemy was last targeted, hit by the player, or hit the player. Never contains the player.</summary>
     private readonly Dictionary<ulong, double> watchedEnemies = [];
+
+    // Newest first.
+    private readonly List<string> damageHistory = [];
+    private readonly List<string> mitigationHistory = [];
     private readonly WindowSystem windows = new("SnapshotCheck");
     private readonly ConfigWindow configWindow;
     private readonly Hook<ActionEffectHandler.Delegates.Receive> receiveHook;
@@ -51,6 +55,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     public Plugin()
     {
         this.Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        this.Config.Migrate();
         this.configWindow = new ConfigWindow(this, Textures);
         this.windows.AddWindow(this.configWindow);
         this.overlay = new IconOverlay(GameGui, Textures, this.markers);
@@ -78,12 +83,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     internal BuffWatcher Mitigation { get; } = new(MitigationCatalog.All, Data);
 
-    /// <summary>Newest first.</summary>
-    internal List<string> History { get; } = [];
-
-    /// <summary>Newest first.</summary>
-    internal List<string> MitigationHistory { get; } = [];
-
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     public void Dispose()
@@ -99,25 +98,33 @@ public sealed unsafe class Plugin : IDalamudPlugin
         this.windows.RemoveAllWindows();
     }
 
-    internal void SetMode(CheckMode mode)
+    internal CheckMode ModeOf(BuffWatcher watcher) =>
+        watcher == this.Mitigation ? this.Config.MitigationMode : this.Config.Mode;
+
+    internal List<string> HistoryOf(BuffWatcher watcher) =>
+        watcher == this.Mitigation ? this.mitigationHistory : this.damageHistory;
+
+    internal void SetMode(BuffWatcher watcher, CheckMode mode)
     {
-        this.Config.Mode = mode;
+        if (watcher == this.Mitigation)
+            this.Config.MitigationMode = mode;
+        else
+            this.Config.Mode = mode;
         this.Config.Save();
 
-        // Anything already found belongs to the other mode.
-        this.pending.Clear();
-        this.History.Clear();
-        this.MitigationHistory.Clear();
+        // Its lines belong to the other mode.
+        this.HistoryOf(watcher).Clear();
     }
 
-    /// <summary>Shows the first three buffs in the catalog the way the current mode would.</summary>
+    /// <summary>Shows the first three buffs in the catalog the way its current mode would.</summary>
     internal void ShowExample(BuffWatcher watcher) =>
         FlyText.AddFlyText(
             FlyTextKind.Damage, 1, 12345, 0, "Example Attack",
-            this.Subtitle([watcher.Icon(0), watcher.Icon(1), watcher.Icon(2)]), 0xFFFFFFFF, 0, 0);
+            this.TextFor(watcher) + this.markers.Create([watcher.Icon(0), watcher.Icon(1), watcher.Icon(2)], Now), 0xFFFFFFFF, 0, 0);
 
-    private string Subtitle(uint[] icons) =>
-        (this.Config.Mode == CheckMode.Misses ? this.Config.MissText : this.Config.HitText) + this.markers.Create(icons, Now);
+    /// <summary>What goes before the icons.</summary>
+    private string TextFor(BuffWatcher watcher) =>
+        this.ModeOf(watcher) == CheckMode.Misses ? this.Config.MissText : this.Config.HitText;
 
     private void OnDraw()
     {
@@ -247,7 +254,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
             // An area attack is one line in the history, however many enemies it hits.
             if (!logged)
-                this.AddHistory(this.History, this.DamageBuffs, found, action);
+                this.AddHistory(this.DamageBuffs, found, action);
             logged = true;
         }
     }
@@ -292,7 +299,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
             return;
 
         this.QueueIcons(this.Mitigation, found, damage, isAuto ? "" : action, now);
-        this.AddHistory(this.MitigationHistory, this.Mitigation, found, action);
+        this.AddHistory(this.Mitigation, found, action);
     }
 
     private static (string Name, bool IsAuto) GetAction(uint actionId)
@@ -329,7 +336,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
         IEnumerable<(int Buff, double Late)> Find(IReadOnlyCollection<ulong> ids)
         {
-            if (this.Config.Mode == CheckMode.Misses)
+            if (this.ModeOf(watcher) == CheckMode.Misses)
                 return watcher.Tracker.RecentlyLostAcross(ids, now, window);
             var active = watcher.Tracker.ActiveAcross(ids, now);
             return Enumerable.Range(0, watcher.Defs.Length).Where(i => (active & (1UL << i)) != 0).Select(i => (i, 0.0));
@@ -341,16 +348,17 @@ public sealed unsafe class Plugin : IDalamudPlugin
     {
         var icons = found.Select(f => watcher.Icon(f.Buff)).ToArray();
         foreach (var value in damage)
-            this.pending.Add(value, flyTextName, icons, now);
+            this.pending.Add(value, flyTextName, this.TextFor(watcher), icons, now);
     }
 
-    private void AddHistory(
-        List<string> history, BuffWatcher watcher, List<(int Buff, double Late)> found, string action)
+    private void AddHistory(BuffWatcher watcher, List<(int Buff, double Late)> found, string action)
     {
-        var misses = this.Config.Mode == CheckMode.Misses;
+        var mode = this.ModeOf(watcher);
+        var misses = mode == CheckMode.Misses;
         var line = $"{DateTime.Now:HH:mm:ss}  {(action.Length == 0 ? "(unnamed)" : action)}: " +
                    string.Join(", ", found.Select(f => watcher.Defs[f.Buff].Name + (misses ? $" (+{f.Late:0.00}s)" : "")));
-        Log.Debug("{Mode}: {Line}", this.Config.Mode, line);
+        Log.Debug("{Mode}: {Line}", mode, line);
+        var history = this.HistoryOf(watcher);
         history.Insert(0, line);
         if (history.Count > 50)
             history.RemoveAt(50);
@@ -369,12 +377,12 @@ public sealed unsafe class Plugin : IDalamudPlugin
             return;
 
         // Whether damage taken is passed as a negative number is undocumented, so accept either sign.
-        if (this.pending.Take(Math.Abs(val1), text1?.TextValue ?? "", Now) is not { } icons)
+        if (this.pending.Take(Math.Abs(val1), text1?.TextValue ?? "", Now) is not { } hit)
             return;
 
         // These kinds draw text2 as a small subtitle, and the overlay draws the icons after the text.
         // Keep whatever the game put there.
-        var label = this.Subtitle(icons);
+        var label = hit.Text + this.markers.Create(hit.Icons, Now);
         var existing = text2?.TextValue ?? "";
         text2 = existing.Length == 0 ? label : new SeStringBuilder().Append(text2!).AddText(" " + label).Build();
     }

@@ -54,8 +54,8 @@ public static class MitigationCatalog
         Mit("Exaltation", BuffKind.Healer, "Astrologian", 25873, [2717]),
         Mit("The Bole", BuffKind.Healer, "Astrologian", 0, [3890]),
         Mit("Sun Sign", BuffKind.Healer, "Astrologian", 37031, [3896]),
-        // One entry because each replaces the other, which isn't a miss.
-        Mit("Kerachole / Taurochole", BuffKind.Healer, "Sage", 24298, [2618, 2619]),
+        Mit("Kerachole", BuffKind.Healer, "Sage", 24298, [2618], slot: "Kerachole"),
+        Mit("Taurochole", BuffKind.Healer, "Sage", 24303, [2619], slot: "Kerachole"),
         Mit("Holos", BuffKind.Healer, "Sage", 24310, [3003]),
 
         Mit("Feint", BuffKind.Dps, "Role Actions", 7549, [1195], onTarget: true),
@@ -69,6 +69,7 @@ public static class MitigationCatalog
     ];
 
     private static BuffDef Mit(
-        string name, BuffKind kind, string job, uint action, uint[] statuses, bool onTarget = false) =>
-        new(name, kind, job, statuses, OnTarget: onTarget, IconAction: action);
+        string name, BuffKind kind, string job, uint action, uint[] statuses, bool onTarget = false,
+        string? slot = null) =>
+        new(name, kind, job, statuses, OnTarget: onTarget, IconAction: action, Slot: slot);
 }

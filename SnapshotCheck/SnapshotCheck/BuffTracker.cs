@@ -20,6 +20,21 @@ public sealed class BuffTracker
 
     private readonly Dictionary<ulong, ActorState> actors = [];
 
+    /// <summary>For each buff, itself and the buffs that replace it, as bits.</summary>
+    private readonly ulong[] sameSlot = Enumerable.Range(0, 64).Select(i => 1UL << i).ToArray();
+
+    public BuffTracker(params BuffDef[] defs)
+    {
+        for (var i = 0; i < defs.Length; i++)
+        {
+            for (var j = 0; j < defs.Length; j++)
+            {
+                if (defs[i].Slot != null && defs[i].Slot == defs[j].Slot)
+                    this.sameSlot[i] |= 1UL << j;
+            }
+        }
+    }
+
     public void Observe(ulong actorId, ulong active, double now)
     {
         if (!this.actors.TryGetValue(actorId, out var state))
@@ -69,13 +84,14 @@ public sealed class BuffTracker
     }
 
     /// <summary>
-    /// <see cref="RecentlyLost"/> when any of several actors could have carried the buff: it must be down on all of them.
+    /// <see cref="RecentlyLost"/> when any of several actors could have carried the buff: it must be down on all of them,
+    /// and not replaced by another buff.
     /// </summary>
     public List<(int Buff, double Late)> RecentlyLostAcross(IReadOnlyCollection<ulong> actorIds, double now, double window)
     {
         var active = this.ActiveAcross(actorIds, now);
         return actorIds.SelectMany(id => this.RecentlyLost(id, now, window))
-            .Where(l => (active & (1UL << l.Buff)) == 0)
+            .Where(l => (active & this.sameSlot[l.Buff]) == 0)
             .GroupBy(l => l.Buff)
             .Select(g => (g.Key, g.Min(l => l.Late)))
             .ToList();

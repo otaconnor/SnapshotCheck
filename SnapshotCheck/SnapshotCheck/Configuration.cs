@@ -14,8 +14,9 @@ public enum CheckMode
 
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 1;
-    public CheckMode Mode { get; set; } = CheckMode.Misses;
+    private const int CurrentVersion = 2;
+
+    public int Version { get; set; } = CurrentVersion;
     public float IconHeight { get; set; } = 24f;
 
     /// <summary>Shown before the icons in each mode. Empty shows only the icons.</summary>
@@ -23,10 +24,14 @@ public sealed class Configuration : IPluginConfiguration
     public string HitText { get; set; } = "";
 
     public bool Enabled { get; set; } = true;
+
+    /// <summary>For damage buffs. Mitigation has its own.</summary>
+    public CheckMode Mode { get; set; } = CheckMode.Misses;
     public float WindowSeconds { get; set; } = 1f;
     public bool IncludeAutoAttacks { get; set; }
 
     public bool MitigationEnabled { get; set; } = true;
+    public CheckMode MitigationMode { get; set; } = CheckMode.Misses;
     public float MitigationWindowSeconds { get; set; } = 3f;
     public bool MitigationIncludeAutoAttacks { get; set; }
 
@@ -37,6 +42,21 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool IsTracked(BuffDef buff) =>
         this.BuffOverrides.GetValueOrDefault(buff.Name, buff.Kind != BuffKind.Personal);
+
+    /// <summary>Carries choices made in an older version over to the settings that replaced them.</summary>
+    public void Migrate()
+    {
+        if (this.Version >= CurrentVersion)
+            return;
+
+        // Version 1 had one mode for everything, and one entry for these two abilities.
+        this.MitigationMode = this.Mode;
+        if (this.BuffOverrides.Remove("Kerachole / Taurochole", out var on))
+            this.BuffOverrides["Kerachole"] = this.BuffOverrides["Taurochole"] = on;
+
+        this.Version = CurrentVersion;
+        this.Save();
+    }
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

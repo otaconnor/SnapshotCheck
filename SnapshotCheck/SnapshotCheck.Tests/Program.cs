@@ -66,21 +66,38 @@ Check("active buffs come only from the given actors", up.ActiveAcross([1], 10) =
 Check("active buffs combine across actors, skipping unobserved ones", up.ActiveAcross([1, 2, 3], 10) == 0b111);
 Check("a buff that ended is not active", Expired().ActiveAcross([1], 10) == 0);
 
+int Mitigation(string name) => Array.FindIndex(MitigationCatalog.All, b => b.Name == name);
+var (kera, tauro) = (Mitigation("Kerachole"), Mitigation("Taurochole"));
+foreach (var (from, to) in new[] { (kera, tauro), (tauro, kera) })
+{
+    var swapped = new BuffTracker(MitigationCatalog.All);
+    swapped.Observe(1, 1UL << from, 9.9);
+    swapped.Observe(1, 1UL << to, 10);
+    var name = MitigationCatalog.All[from].Name;
+    Check($"{name} being replaced is not a miss", swapped.RecentlyLostAcross([1], 10.1, 3).Count == 0);
+
+    var ended = new BuffTracker(MitigationCatalog.All);
+    ended.Observe(1, 1UL << from, 9.9);
+    ended.Observe(1, 1UL << Mitigation("Holos"), 10);
+    Check($"{name} ending is a miss for it alone",
+        ended.RecentlyLostAcross([1], 10.1, 3) is [var l] && l.Buff == from);
+}
+
 var pruned = Expired();
 pruned.Prune(30, 10);
 Check("stale actors are pruned", pruned.RecentlyLost(1, 10.4, 1).Count == 0);
 
 var p = new PendingIcons();
-p.Add(5000, "Fester", [0, 3], 0);
+p.Add(5000, "Fester", "Missed", [0, 3], 0);
 Check("different damage does not match", p.Take(5001, "Fester", 1) == null);
 Check("different action does not match", p.Take(5000, "Ruin III", 1) == null);
-Check("matching flying text gets all missed buffs", p.Take(5000, "Fester", 1) is [0, 3]);
+Check("matching flying text gets its text and all missed buffs", p.Take(5000, "Fester", 1) is ("Missed", [0, 3]));
 Check("a miss is used once", p.Take(5000, "Fester", 1) == null);
-p.Add(5000, "Fester", [0, 3], 0);
+p.Add(5000, "Fester", "Missed", [0, 3], 0);
 Check("old misses expire", p.Take(5000, "Fester", 6) == null);
 
-p.Add(0, "Fester", [7], 0);
-Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is [7]);
+p.Add(0, "Fester", "", [7], 0);
+Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is ("", [7]));
 
 byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
 var m = new IconMarkers();

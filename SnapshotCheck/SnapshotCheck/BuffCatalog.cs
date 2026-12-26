@@ -7,9 +7,10 @@ public enum BuffKind { Party, Personal, Tank, Healer, Dps }
 /// <param name="OnTarget">The status sits on the enemy rather than on the player.</param>
 /// <param name="OwnOnly">Only counts when the local player applied it, for debuffs that only help whoever applied them.</param>
 /// <param name="IconAction">Show the icon of this action; 0 shows the icon of the first status.</param>
+/// <param name="Slot">Buffs with the same slot replace each other, so losing one to another is not a miss.</param>
 public sealed record BuffDef(
     string Name, BuffKind Kind, string Job, uint[] StatusIds, bool OnTarget = false, bool OwnOnly = false,
-    uint IconAction = 0);
+    uint IconAction = 0, string? Slot = null);
 
 public static class BuffCatalog
 {

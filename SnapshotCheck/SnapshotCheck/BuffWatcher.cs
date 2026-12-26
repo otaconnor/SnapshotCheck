@@ -14,6 +14,7 @@ public sealed unsafe class BuffWatcher
     public BuffWatcher(BuffDef[] defs, IDataManager data)
     {
         this.Defs = defs;
+        this.Tracker = new BuffTracker(defs);
         for (var i = 0; i < defs.Length; i++)
         {
             foreach (var status in defs[i].StatusIds)
@@ -29,7 +30,7 @@ public sealed unsafe class BuffWatcher
 
     public BuffDef[] Defs { get; }
 
-    public BuffTracker Tracker { get; } = new();
+    public BuffTracker Tracker { get; }
 
     public uint Icon(int buff) => this.icons[buff];
 
