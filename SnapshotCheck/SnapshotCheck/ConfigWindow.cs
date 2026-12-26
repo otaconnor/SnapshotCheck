@@ -70,18 +70,18 @@ public sealed class ConfigWindow : Window
         Heading("Check for Misses");
         ImGui.TextWrapped(
             "Shows what you just missed. If a damage buff ended shortly before your attack snapshotted, its icon " +
-            "appears under that attack. If mitigation you used ended shortly before an enemy hit snapshotted, its " +
-            "icon appears under the damage you took. The \"Seconds after\" sliders set how recently it must have ended.");
+            "appears under that attack. If mitigation protecting you ended shortly before an enemy hit snapshotted, " +
+            "its icon appears under the damage you took. The \"Seconds after\" sliders set how recently it must have ended.");
 
         Heading("Check for Hits");
         ImGui.TextWrapped(
             "Shows what worked. Every damage buff that was active when your attack snapshotted appears under that " +
-            "attack, and all of your mitigation that was active when an enemy hit snapshotted appears under the damage " +
-            "you took.");
+            "attack, and all mitigation protecting you when an enemy hit snapshotted appears under the damage you took, " +
+            "even if that was 0.");
 
         Heading("Good to know");
         ImGui.TextWrapped(
-            "Only abilities ticked in the other tabs are shown, and only mitigation you used yourself. Text for misses " +
+            "Only abilities ticked in the other tabs are shown, whether you or an ally used them. Text for misses " +
             "and hits goes before the icons; leave it empty to show only icons. Damage over time, pet damage, shields " +
             "and PvP are not covered.");
     }
@@ -112,8 +112,8 @@ public sealed class ConfigWindow : Window
     private void DrawMitigationTab()
     {
         ImGui.TextWrapped(this.ShowingHits
-            ? "Shows which of your mitigation applied to each hit you take."
-            : "Marks damage you took just after mitigation you used ended.");
+            ? "Shows the mitigation, yours or an ally's, that applied to each hit you take."
+            : "Marks hits you took just after mitigation, yours or an ally's, ended.");
         this.Checkbox("Enabled", this.Config.MitigationEnabled, v => this.Config.MitigationEnabled = v);
         this.WindowSlider("Seconds after mitigation ends", this.Config.MitigationWindowSeconds, 15f, v => this.Config.MitigationWindowSeconds = v);
         this.Checkbox("Include enemy auto-attacks", this.Config.MitigationIncludeAutoAttacks, v => this.Config.MitigationIncludeAutoAttacks = v);

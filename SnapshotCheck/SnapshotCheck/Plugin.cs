@@ -233,6 +233,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 continue;
 
             var damage = ReadDamage(ref effects[t]);
+            damage.RemoveAll(value => value == 0);
             if (damage.Count == 0)
                 continue;
 
@@ -255,7 +256,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         IBattleChara player, uint casterEntityId, ActionEffectHandler.Header* header,
         ActionEffectHandler.TargetEffects* effects, GameObjectId* targetIds)
     {
-        // This sees every action by anyone nearby, so rule out the ones that didn't hurt the player first.
+        // This sees every action by anyone nearby, so rule out the ones that didn't hit the player first.
         var index = new Span<GameObjectId>(targetIds, header->NumTargets).IndexOf((GameObjectId)player.GameObjectId);
         if (index < 0)
             return;
@@ -301,17 +302,15 @@ public sealed unsafe class Plugin : IDalamudPlugin
         return (action?.Name.ExtractText() ?? "", action?.ActionCategory.RowId == autoAttackCategory);
     }
 
+    /// <summary>The damage numbers of a hit. A hit that shields or mitigation fully absorbed has a 0.</summary>
     private static List<int> ReadDamage(ref ActionEffectHandler.TargetEffects target)
     {
         var damage = new List<int>();
         foreach (ref var effect in target.Effects)
         {
             // 3 = damage, 5 = blocked, 6 = parried.
-            if (effect.Type is not (3 or 5 or 6))
-                continue;
-            var value = effect.Value | ((effect.Param4 & 0x40) != 0 ? effect.Param3 << 16 : 0);
-            if (value != 0)
-                damage.Add(value);
+            if (effect.Type is 3 or 5 or 6)
+                damage.Add(effect.Value | ((effect.Param4 & 0x40) != 0 ? effect.Param3 << 16 : 0));
         }
 
         return damage;

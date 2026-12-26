@@ -3,10 +3,12 @@ namespace SnapshotCheck;
 public static class MitigationCatalog
 {
     // Status and action row IDs checked against game version 2026.11.25.
+    // Counts whoever applied it, since allies' mitigation protects the player just the same.
     // Left out on purpose:
     //  - Pure shields (The Blackest Night, Shake It Off, Divine Veil...): they vanish because damage used them up,
     //    which would look like a miss.
-    //  - Mitigation that only goes on someone else (Intervention, Nascent Flash).
+    //  - Short bonus effects that two abilities share: Knight's Resolve (Holy Sheltron, Intervention) and
+    //    Stem the Flow (Bloodwhetting, Nascent Flash). They can't be told apart, and never outlast the main effect.
     // Some abilities list several statuses because levels or traits change which one is applied, or because a short
     // bonus effect rides along; the ability only counts as gone once all of them are.
     // At most 64 entries, as in BuffCatalog.
@@ -18,13 +20,16 @@ public static class MitigationCatalog
         Mit("Guardian", BuffKind.Tank, "Paladin", 36920, [3829]),
         Mit("Bulwark", BuffKind.Tank, "Paladin", 22, [77]),
         Mit("Sheltron", BuffKind.Tank, "Paladin", 3542, [1856, 728]),
-        Mit("Holy Sheltron", BuffKind.Tank, "Paladin", 25746, [2674, 2675]),
+        Mit("Holy Sheltron", BuffKind.Tank, "Paladin", 25746, [2674]),
+        Mit("Intervention", BuffKind.Tank, "Paladin", 7382, [1174, 2020]),
         Mit("Passage of Arms", BuffKind.Tank, "Paladin", 7385, [1175, 1176]),
         Mit("Hallowed Ground", BuffKind.Tank, "Paladin", 30, [82, 1302]),
         Mit("Vengeance", BuffKind.Tank, "Warrior", 44, [89]),
         Mit("Damnation", BuffKind.Tank, "Warrior", 36923, [3832]),
         Mit("Raw Intuition", BuffKind.Tank, "Warrior", 3551, [735]),
-        Mit("Bloodwhetting", BuffKind.Tank, "Warrior", 25751, [2678, 2679]),
+        Mit("Bloodwhetting", BuffKind.Tank, "Warrior", 25751, [2678]),
+        // The status on the ally it protects is called Nascent Glint.
+        Mit("Nascent Flash", BuffKind.Tank, "Warrior", 16464, [1858, 2062]),
         Mit("Thrill of Battle", BuffKind.Tank, "Warrior", 40, [87, 3185]),
         Mit("Holmgang", BuffKind.Tank, "Warrior", 43, [409]),
         Mit("Shadow Wall", BuffKind.Tank, "Dark Knight", 3636, [747]),
@@ -65,5 +70,5 @@ public static class MitigationCatalog
 
     private static BuffDef Mit(
         string name, BuffKind kind, string job, uint action, uint[] statuses, bool onTarget = false) =>
-        new(name, kind, job, statuses, OnTarget: onTarget, OwnOnly: true, IconAction: action);
+        new(name, kind, job, statuses, OnTarget: onTarget, IconAction: action);
 }

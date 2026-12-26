@@ -5,7 +5,7 @@ public enum BuffKind { Party, Personal, Tank, Healer, Dps }
 /// <param name="Job">Heading in the settings. Entries with the same kind and job must be next to each other.</param>
 /// <param name="StatusIds">Any of these statuses counts as the buff being up.</param>
 /// <param name="OnTarget">The status sits on the enemy rather than on the player.</param>
-/// <param name="OwnOnly">Only counts when the local player or their pet applied it.</param>
+/// <param name="OwnOnly">Only counts when the local player applied it, for debuffs that only help whoever applied them.</param>
 /// <param name="IconAction">Show the icon of this action; 0 shows the icon of the first status.</param>
 public sealed record BuffDef(
     string Name, BuffKind Kind, string Job, uint[] StatusIds, bool OnTarget = false, bool OwnOnly = false,

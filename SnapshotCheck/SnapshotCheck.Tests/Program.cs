@@ -79,6 +79,9 @@ Check("a miss is used once", p.Take(5000, "Fester", 1) == null);
 p.Add(5000, "Fester", [0, 3], 0);
 Check("old misses expire", p.Take(5000, "Fester", 6) == null);
 
+p.Add(0, "Fester", [7], 0);
+Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is [7]);
+
 byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
 var m = new IconMarkers();
 var texts = Enumerable.Range(0, 256).Select(i => m.Create([(uint)i], 0)).ToArray();
@@ -108,7 +111,7 @@ foreach (var (label, defs) in new[] { ("damage", BuffCatalog.All), ("mitigation"
 
 Check("names are unique across catalogs, which share saved settings",
     BuffCatalog.All.Concat(MitigationCatalog.All).GroupBy(b => b.Name).All(g => g.Count() == 1));
-Check("only the player's own mitigation counts", MitigationCatalog.All.All(b => b.OwnOnly));
+Check("allies' mitigation counts", MitigationCatalog.All.All(b => !b.OwnOnly));
 
 Console.WriteLine(failures == 0 ? "All passed" : $"{failures} failed");
 return failures;

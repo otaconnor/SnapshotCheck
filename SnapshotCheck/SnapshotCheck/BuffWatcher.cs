@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
 namespace SnapshotCheck;
 
@@ -44,21 +43,10 @@ public sealed unsafe class BuffWatcher
         foreach (ref var status in statuses->Status)
         {
             if (status.StatusId != 0 && this.indexByStatus.TryGetValue(status.StatusId, out var i) &&
-                (!this.Defs[i].OwnOnly || IsOwn(status.SourceObject.ObjectId, playerId)))
+                (!this.Defs[i].OwnOnly || status.SourceObject.ObjectId == playerId))
                 active |= 1UL << i;
         }
 
         this.Tracker.Observe(id, active, now);
-    }
-
-    // Pets count too: Fey Illumination is applied by the scholar's faerie.
-    private static bool IsOwn(uint sourceId, uint playerId)
-    {
-        if (sourceId == playerId)
-            return true;
-
-        // The game's own lookup, because this runs every frame for other players' debuffs on the boss.
-        var source = GameObjectManager.Instance()->Objects.GetObjectByEntityId(sourceId);
-        return source != null && source->OwnerId == playerId;
     }
 }
