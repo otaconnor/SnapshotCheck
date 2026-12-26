@@ -1,0 +1,68 @@
+namespace SnapshotCheck;
+
+public static class MitigationCatalog
+{
+    // Status and action row IDs checked against game version 2026.11.25.
+    // Left out on purpose:
+    //  - Pure shields (The Blackest Night, Shake It Off, Divine Veil...): they vanish because damage used them up,
+    //    which would look like a miss.
+    //  - Mitigation that only goes on someone else (Intervention, Nascent Flash).
+    // Some abilities list several statuses because levels or traits change which one is applied, or because a short
+    // bonus effect rides along; the ability only counts as gone once all of them are.
+    // At most 64 entries, as in BuffCatalog.
+    public static readonly BuffDef[] All =
+    [
+        Mit("Rampart", BuffKind.Tank, 7531, [1191, 71, 1978, 4168]),
+        Mit("Reprisal", BuffKind.Tank, 7535, [1193, 753, 2101], onTarget: true),
+        Mit("Sentinel", BuffKind.Tank, 17, [74]),
+        Mit("Guardian", BuffKind.Tank, 36920, [3829]),
+        Mit("Bulwark", BuffKind.Tank, 22, [77]),
+        Mit("Sheltron", BuffKind.Tank, 3542, [1856, 728]),
+        Mit("Holy Sheltron", BuffKind.Tank, 25746, [2674, 2675]),
+        Mit("Passage of Arms", BuffKind.Tank, 7385, [1175, 1176]),
+        Mit("Hallowed Ground", BuffKind.Tank, 30, [82, 1302]),
+        Mit("Vengeance", BuffKind.Tank, 44, [89]),
+        Mit("Damnation", BuffKind.Tank, 36923, [3832]),
+        Mit("Raw Intuition", BuffKind.Tank, 3551, [735]),
+        Mit("Bloodwhetting", BuffKind.Tank, 25751, [2678, 2679]),
+        Mit("Thrill of Battle", BuffKind.Tank, 40, [87, 3185]),
+        Mit("Holmgang", BuffKind.Tank, 43, [409]),
+        Mit("Shadow Wall", BuffKind.Tank, 3636, [747]),
+        Mit("Shadowed Vigil", BuffKind.Tank, 36927, [3835]),
+        Mit("Dark Mind", BuffKind.Tank, 3634, [746]),
+        Mit("Oblation", BuffKind.Tank, 25754, [2682]),
+        Mit("Dark Missionary", BuffKind.Tank, 16471, [1894, 2171]),
+        Mit("Nebula", BuffKind.Tank, 16148, [1834]),
+        Mit("Great Nebula", BuffKind.Tank, 36935, [3838]),
+        Mit("Camouflage", BuffKind.Tank, 16140, [1832]),
+        Mit("Heart of Stone", BuffKind.Tank, 16161, [1840]),
+        Mit("Heart of Corundum", BuffKind.Tank, 25758, [2683, 2684, 4295]),
+        Mit("Heart of Light", BuffKind.Tank, 16160, [1839, 2000]),
+        Mit("Superbolide", BuffKind.Tank, 16152, [1836]),
+
+        Mit("Temperance", BuffKind.Healer, 16536, [1873, 1872, 3985]),
+        Mit("Aquaveil", BuffKind.Healer, 25861, [2708]),
+        Mit("Sacred Soil", BuffKind.Healer, 188, [299, 2638]),
+        Mit("Fey Illumination", BuffKind.Healer, 16538, [317, 1875]),
+        Mit("Expedient", BuffKind.Healer, 25868, [2711]),
+        Mit("Collective Unconscious", BuffKind.Healer, 3613, [849]),
+        Mit("Exaltation", BuffKind.Healer, 25873, [2717]),
+        Mit("The Bole", BuffKind.Healer, 0, [3890]),
+        Mit("Sun Sign", BuffKind.Healer, 37031, [3896]),
+        // One entry because each replaces the other, which isn't a miss.
+        Mit("Kerachole / Taurochole", BuffKind.Healer, 24298, [2618, 2619]),
+        Mit("Holos", BuffKind.Healer, 24310, [3003]),
+
+        Mit("Feint", BuffKind.Dps, 7549, [1195], onTarget: true),
+        Mit("Addle", BuffKind.Dps, 7560, [1203, 1988], onTarget: true),
+        Mit("Dismantle", BuffKind.Dps, 2887, [860], onTarget: true),
+        Mit("Riddle of Earth", BuffKind.Dps, 7394, [1179, 2008]),
+        Mit("Troubadour", BuffKind.Dps, 7405, [1934]),
+        Mit("Tactician", BuffKind.Dps, 16889, [1951, 2177]),
+        Mit("Shield Samba", BuffKind.Dps, 16012, [1826]),
+        Mit("Magick Barrier", BuffKind.Dps, 25857, [2707, 3240]),
+    ];
+
+    private static BuffDef Mit(string name, BuffKind kind, uint action, uint[] statuses, bool onTarget = false) =>
+        new(name, kind, statuses, OnTarget: onTarget, OwnOnly: true, IconAction: action);
+}
