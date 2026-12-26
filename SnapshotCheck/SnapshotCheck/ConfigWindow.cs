@@ -13,6 +13,7 @@ public sealed class ConfigWindow : Window
 
     private readonly Plugin plugin;
     private readonly ITextureProvider textures;
+    private bool colorChanged;
 
     public ConfigWindow(Plugin plugin, ITextureProvider textures) : base("Snapshot Check")
     {
@@ -28,7 +29,9 @@ public sealed class ConfigWindow : Window
     {
         this.Slider("Icon size", this.Config.IconHeight, 12f, 64f, "%.0f", v => this.Config.IconHeight = v);
         this.TextBox("Text for misses", this.Config.MissText, v => this.Config.MissText = v);
+        this.ColorPicker("Color for misses", this.Config.MissColor, v => this.Config.MissColor = v);
         this.TextBox("Text for hits", this.Config.HitText, v => this.Config.HitText = v);
+        this.ColorPicker("Color for hits", this.Config.HitColor, v => this.Config.HitColor = v);
 
         if (!ImGui.BeginTabBar("tabs"))
             return;
@@ -59,8 +62,8 @@ public sealed class ConfigWindow : Window
         ImGui.TextWrapped(
             "The game decides which buffs and mitigation apply to a hit at one instant, called the snapshot. " +
             "That is often earlier than when the damage number appears. This plugin checks what was active at the " +
-            "snapshot and adds icons under the damage number. Damage buffs and mitigation each have their own mode, " +
-            "set in their tabs.");
+            "snapshot and adds icons under the damage number. Each check below can be turned on or off " +
+            "separately for damage buffs and mitigation, in their tabs. With both on, misses come first.");
 
         Heading("Check for Misses");
         ImGui.TextWrapped(
@@ -78,7 +81,8 @@ public sealed class ConfigWindow : Window
         Heading("Good to know");
         ImGui.TextWrapped(
             "Only abilities ticked in the other tabs are shown, whether you or an ally used them. Text for misses " +
-            "and hits goes before the icons; leave it empty to show only icons. Damage over time, pet damage, shields " +
+            "and hits goes before the icons; leave it empty to show only icons. Text uses the game's color until you " +
+            "pick one. Damage over time, pet damage, shields " +
             "and PvP are not covered.");
     }
 
@@ -91,15 +95,13 @@ public sealed class ConfigWindow : Window
 
     private void DrawDamageTab()
     {
-        this.ModeButtons(this.plugin.DamageBuffs);
-        ImGui.TextWrapped(this.ShowingHits(this.plugin.DamageBuffs)
-            ? "Shows the damage buffs that applied to each of your attacks."
-            : "Marks your attacks that landed just after a damage buff ended.");
-        this.Checkbox("Enabled", this.Config.Enabled, v => this.Config.Enabled = v);
+        this.Checkbox("Check for Misses", this.Config.ShowMisses, v => this.Config.ShowMisses = v);
+        Description("Marks your attacks that landed just after a damage buff ended.");
+        this.Checkbox("Check for Hits", this.Config.ShowHits, v => this.Config.ShowHits = v);
+        Description("Shows the damage buffs that applied to each of your attacks.");
         this.WindowSlider(this.plugin.DamageBuffs, "Seconds after buff ends", this.Config.WindowSeconds, 5f, v => this.Config.WindowSeconds = v);
         this.Checkbox("Include auto-attacks", this.Config.IncludeAutoAttacks, v => this.Config.IncludeAutoAttacks = v);
-        if (ImGui.Button("Show example"))
-            this.plugin.ShowExample(this.plugin.DamageBuffs);
+        this.ExampleButton(this.plugin.DamageBuffs);
 
         this.DrawBuffs("Party buffs", this.plugin.DamageBuffs, BuffKind.Party);
         this.DrawBuffs("Personal buffs", this.plugin.DamageBuffs, BuffKind.Personal);
@@ -108,15 +110,13 @@ public sealed class ConfigWindow : Window
 
     private void DrawMitigationTab()
     {
-        this.ModeButtons(this.plugin.Mitigation);
-        ImGui.TextWrapped(this.ShowingHits(this.plugin.Mitigation)
-            ? "Shows the mitigation, yours or an ally's, that applied to each hit you take."
-            : "Marks hits that mitigation, yours or an ally's, just missed: it ended shortly before, or went up too late.");
-        this.Checkbox("Enabled", this.Config.MitigationEnabled, v => this.Config.MitigationEnabled = v);
+        this.Checkbox("Check for Misses", this.Config.MitigationShowMisses, v => this.Config.MitigationShowMisses = v);
+        Description("Marks hits that mitigation, yours or an ally's, just missed: it ended shortly before, or went up too late.");
+        this.Checkbox("Check for Hits", this.Config.MitigationShowHits, v => this.Config.MitigationShowHits = v);
+        Description("Shows the mitigation, yours or an ally's, that applied to each hit you take.");
         this.WindowSlider(this.plugin.Mitigation, "Seconds after mitigation ends", this.Config.MitigationWindowSeconds, 15f, v => this.Config.MitigationWindowSeconds = v);
         this.Checkbox("Include enemy auto-attacks", this.Config.MitigationIncludeAutoAttacks, v => this.Config.MitigationIncludeAutoAttacks = v);
-        if (ImGui.Button("Show example"))
-            this.plugin.ShowExample(this.plugin.Mitigation);
+        this.ExampleButton(this.plugin.Mitigation);
 
         this.DrawBuffs("Tank", this.plugin.Mitigation, BuffKind.Tank);
         this.DrawBuffs("Healer", this.plugin.Mitigation, BuffKind.Healer);
@@ -124,29 +124,26 @@ public sealed class ConfigWindow : Window
         this.DrawHistory(this.plugin.Mitigation);
     }
 
-    private bool ShowingHits(BuffWatcher watcher) => this.plugin.ModeOf(watcher) == CheckMode.Hits;
-
-    private void ModeButtons(BuffWatcher watcher)
+    private static void Description(string text)
     {
-        ModeButton("Check for Misses", CheckMode.Misses);
-        ImGui.SameLine();
-        ModeButton("Check for Hits", CheckMode.Hits);
+        ImGui.Indent();
+        ImGui.TextWrapped(text);
+        ImGui.Unindent();
+    }
 
-        void ModeButton(string label, CheckMode mode)
-        {
-            var current = this.plugin.ModeOf(watcher);
-            if (ImGui.RadioButton(label, current == mode) && current != mode)
-                this.plugin.SetMode(watcher, mode);
-        }
+    private void ExampleButton(BuffWatcher watcher)
+    {
+        ImGui.BeginDisabled(!this.plugin.IsEnabled(watcher));
+        if (ImGui.Button("Show example"))
+            this.plugin.ShowExample(watcher);
+        ImGui.EndDisabled();
     }
 
     private void DrawHistory(BuffWatcher watcher)
     {
         var history = this.plugin.HistoryOf(watcher);
 
-        // The part after ### keeps the header's open state when the mode changes its title.
-        var title = this.ShowingHits(watcher) ? "Recent hits###history" : "Recent misses###history";
-        if (!ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("Recent results", ImGuiTreeNodeFlags.DefaultOpen))
             return;
         if (history.Count == 0)
             ImGui.TextUnformatted("None yet.");
@@ -218,10 +215,39 @@ public sealed class ConfigWindow : Window
             this.Config.Save();
     }
 
+    /// <summary>A color button that opens a color wheel. Null means the game's own color.</summary>
+    private void ColorPicker(string label, uint? value, Action<uint?> set)
+    {
+        var color = value is { } custom ? ImGui.ColorConvertU32ToFloat4(custom) : Vector4.One;
+        var rgb = new Vector3(color.X, color.Y, color.Z);
+        if (ImGui.ColorEdit3(label, ref rgb, ImGuiColorEditFlags.PickerHueWheel | ImGuiColorEditFlags.NoInputs))
+        {
+            set(ImGui.ColorConvertFloat4ToU32(new Vector4(rgb, 1)));
+            this.colorChanged = true;
+        }
+
+        ImGui.SameLine();
+        ImGui.BeginDisabled(value == null);
+        if (ImGui.SmallButton($"Use game color##{label}"))
+        {
+            set(null);
+            this.colorChanged = true;
+        }
+
+        ImGui.EndDisabled();
+
+        // Changes arrive on every frame of a drag, so save once it ends.
+        if (this.colorChanged && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            this.colorChanged = false;
+            this.Config.Save();
+        }
+    }
+
     /// <summary>The time window only means something when looking for misses.</summary>
     private void WindowSlider(BuffWatcher watcher, string label, float value, float max, Action<float> set)
     {
-        ImGui.BeginDisabled(this.ShowingHits(watcher));
+        ImGui.BeginDisabled(!this.plugin.ModesOf(watcher).Misses);
         this.Slider(label, value, 0.1f, max, "%.1f", set);
         ImGui.EndDisabled();
     }

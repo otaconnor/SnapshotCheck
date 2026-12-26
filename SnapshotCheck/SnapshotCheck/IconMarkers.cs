@@ -6,7 +6,7 @@ namespace SnapshotCheck;
 
 /// <summary>
 /// The game's flying text can't contain status icons, so the subtitle gets a run of invisible characters
-/// that both leaves room for the icons and identifies which icons to draw there.
+/// that identifies what to draw there.
 /// </summary>
 public sealed class IconMarkers
 {
@@ -17,7 +17,7 @@ public sealed class IconMarkers
     private const char Zero = ' ';
     private const char One = '\u3000';
 
-    private readonly Dictionary<int, (uint[] Icons, double Expires)> markers = [];
+    private readonly Dictionary<int, (HitIcons Icons, double Expires)> markers = [];
     private int nextId;
 
     public bool IsEmpty => this.markers.Count == 0;
@@ -26,10 +26,12 @@ public sealed class IconMarkers
 
     private static ReadOnlySpan<byte> Utf8One => "\u3000"u8;
 
-    public string Create(uint[] icons, double now)
+    public string Create(HitIcons icons, double now)
     {
         // Hits on many enemies usually show the same icons. Sharing a marker keeps IDs from running out.
-        var id = this.markers.Where(m => m.Value.Icons.SequenceEqual(icons)).Select(m => m.Key).FirstOrDefault(-1);
+        var id = this.markers
+            .Where(m => m.Value.Icons.Missed.SequenceEqual(icons.Missed) && m.Value.Icons.Applied.SequenceEqual(icons.Applied))
+            .Select(m => m.Key).FirstOrDefault(-1);
         if (id < 0)
         {
             id = this.nextId;
@@ -48,7 +50,7 @@ public sealed class IconMarkers
     /// Finds the icons for text ending in a marker. <paramref name="prefixLength"/> is the byte length of the
     /// visible text before it.
     /// </summary>
-    public uint[]? Read(ReadOnlySpan<byte> utf8, out int prefixLength)
+    public HitIcons? Read(ReadOnlySpan<byte> utf8, out int prefixLength)
     {
         prefixLength = 0;
         utf8 = utf8.TrimEnd((byte)0);

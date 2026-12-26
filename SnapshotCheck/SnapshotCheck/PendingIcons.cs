@@ -3,9 +3,14 @@ using System.Collections.Generic;
 
 namespace SnapshotCheck;
 
-/// <param name="Text">Goes before the icons.</param>
+/// <summary>The icons for one damage number.</summary>
+public sealed record HitIcons(uint[] Missed, uint[] Applied)
+{
+    public bool IsEmpty => this.Missed.Length == 0 && this.Applied.Length == 0;
+}
+
 /// <param name="Late">Set when mitigation that is up by the time the damage appears should be added.</param>
-public sealed record PendingHit(string Text, uint[] Icons, LateCheck? Late = null);
+public sealed record PendingHit(HitIcons Icons, LateCheck? Late = null);
 
 /// <summary>What was known at the snapshot, to find mitigation that only went up after it.</summary>
 /// <param name="Active">Mitigation that was up at the snapshot, as bits.</param>

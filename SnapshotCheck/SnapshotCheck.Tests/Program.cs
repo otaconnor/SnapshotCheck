@@ -97,34 +97,37 @@ pruned.Prune(30, 10);
 Check("stale actors are pruned", pruned.RecentlyLost(1, 10.4, 1).Count == 0);
 
 var p = new PendingIcons();
-p.Add(5000, "Fester", new("Missed", [0, 3]), 0);
+p.Add(5000, "Fester", new(new([0, 3], [7])), 0);
 Check("different damage does not match", p.Take(5001, "Fester", 1) == null);
 Check("different action does not match", p.Take(5000, "Ruin III", 1) == null);
-Check("matching flying text gets its text and all missed buffs", p.Take(5000, "Fester", 1) is { Text: "Missed", Icons: [0, 3] });
+Check("matching flying text gets all missed and applied buffs", p.Take(5000, "Fester", 1) is { Icons: { Missed: [0, 3], Applied: [7] } });
 Check("a miss is used once", p.Take(5000, "Fester", 1) == null);
-p.Add(5000, "Fester", new("Missed", [0, 3]), 0);
+p.Add(5000, "Fester", new(new([0, 3], [7])), 0);
 Check("old misses expire", p.Take(5000, "Fester", 6) == null);
 
-p.Add(0, "Fester", new("", [7]), 0);
-Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is { Text: "", Icons: [7] });
+p.Add(0, "Fester", new(new([], [7])), 0);
+Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is { Icons: { Missed: [], Applied: [7] } });
 
 byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
+HitIcons Applied(params uint[] icons) => new([], icons);
 var m = new IconMarkers();
-var texts = Enumerable.Range(0, 256).Select(i => m.Create([(uint)i], 0)).ToArray();
+var texts = Enumerable.Range(0, 256).Select(i => m.Create(Applied((uint)i), 0)).ToArray();
 Check("all 256 markers are distinct and round-trip",
-    texts.Select((s, i) => m.Read(Utf8(s), out var other) is [var b] && b == i && other == 0).All(ok => ok));
+    texts.Select((s, i) => m.Read(Utf8(s), out var other) is { Applied: [var b] } && b == i && other == 0).All(ok => ok));
 Check("markers are only whitespace", texts.All(string.IsNullOrWhiteSpace));
 Check("text before the marker is measured without it",
-    texts.Select((s, i) => m.Read(Utf8("Missed" + s), out var length) is [var b] && b == i && length == 6).All(ok => ok));
-Check("non-ASCII text before the marker", m.Read(Utf8("ミス Missed" + texts[37]), out var bytes) is [37] && bytes == 13);
+    texts.Select((s, i) => m.Read(Utf8("Missed" + s), out var length) is { Applied: [var b] } && b == i && length == 6).All(ok => ok));
+Check("non-ASCII text before the marker", m.Read(Utf8("ミス Missed" + texts[37]), out var bytes) is { Applied: [37] } && bytes == 13);
 Check("custom text ending in spaces keeps its marker",
-    texts.Select((s, i) => m.Read(Utf8("Oops \u3000 " + s), out var length) is [var b] && b == i && length == 9).All(ok => ok));
-Check("terminating zero is ignored", m.Read(Utf8(texts[200] + "\0"), out _) is [200]);
+    texts.Select((s, i) => m.Read(Utf8("Oops \u3000 " + s), out var length) is { Applied: [var b] } && b == i && length == 9).All(ok => ok));
+Check("terminating zero is ignored", m.Read(Utf8(texts[200] + "\0"), out _) is { Applied: [200] });
 Check("ordinary text is not a marker", m.Read(Utf8("Example Attack"), out _) == null && m.Read([], out _) == null);
-Check("same icons share a marker", m.Create([37], 0) == texts[37]);
-Check("IDs wrap around", m.Create([999], 5) == texts[0] && m.Read(Utf8(texts[0]), out _) is [999]);
+Check("same icons share a marker", m.Create(Applied(37), 0) == texts[37]);
+Check("IDs wrap around", m.Create(Applied(999), 5) == texts[0] && m.Read(Utf8(texts[0]), out _) is { Applied: [999] });
 m.Prune(12);
-Check("old markers expire, newer ones stay", m.Read(Utf8(texts[1]), out _) == null && m.Read(Utf8(texts[0]), out _) is [999]);
+Check("old markers expire, newer ones stay", m.Read(Utf8(texts[1]), out _) == null && m.Read(Utf8(texts[0]), out _) is { Applied: [999] });
+Check("missed and applied icons are told apart",
+    m.Read(Utf8(m.Create(new([999], []), 5)), out _) is { Missed: [999], Applied: [] });
 
 foreach (var (label, defs) in new[] { ("damage", BuffCatalog.All), ("mitigation", MitigationCatalog.All) })
 {
