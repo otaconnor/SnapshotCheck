@@ -1,5 +1,6 @@
 # Builds, tests and publishes the version set in SnapshotCheck.csproj.
-# Players' installers read repo.json, so it is pushed last, once the download exists.
+# Players' installers read repo.json, either from the latest release or from the main branch. On main it is pushed last,
+# once the download exists.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $env:PATH += ";$env:ProgramFiles\dotnet;$env:ProgramFiles\Git\cmd;$env:ProgramFiles\GitHub CLI"
@@ -18,18 +19,21 @@ $package = 'SnapshotCheck/SnapshotCheck/bin/Release/SnapshotCheck'
 $manifest = Get-Content "$package/SnapshotCheck.json" -Raw -Encoding utf8 | ConvertFrom-Json
 $tag = "v$($manifest.AssemblyVersion)"
 
-git push -u origin main
-Assert-Success 'Push'
-gh release create $tag "$package/latest.zip" --target (git rev-parse HEAD) --title "Snapshot Check $tag" --generate-notes
-Assert-Success 'Release'
-
 $link = "$($manifest.RepoUrl)/releases/download/$tag/latest.zip"
 foreach ($name in 'DownloadLinkInstall', 'DownloadLinkUpdate', 'DownloadLinkTesting') {
     $manifest | Add-Member $name $link
 }
 $manifest | Add-Member LastUpdate ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
-[IO.File]::WriteAllText("$PSScriptRoot/repo.json", (ConvertTo-Json -InputObject @($manifest) -Depth 5) + "`n")
+# Kept in the build folder until the release exists, so a failed release leaves nothing to clean up.
+$listing = "$PSScriptRoot/$package/repo.json"
+[IO.File]::WriteAllText($listing, (ConvertTo-Json -InputObject @($manifest) -Depth 5) + "`n")
 
+git push -u origin main
+Assert-Success 'Push'
+gh release create $tag "$package/latest.zip" $listing --target (git rev-parse HEAD) --title "Snapshot Check $tag" --generate-notes
+Assert-Success 'Release'
+
+Copy-Item $listing repo.json
 git add repo.json
 git commit -m "List $tag in the plugin repository"
 Assert-Success 'Commit'

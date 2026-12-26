@@ -25,6 +25,14 @@ You need [XIVLauncher](https://goatcorp.github.io/) with Dalamud enabled.
 3. Type `/xlplugins`, search for **Snapshot Check**, and install it.
 4. Type `/snapshotcheck` to open the settings. **Show example** previews the icons.
 
+If Dalamud can't load that address, GitHub's file host may be busy. Try again in a minute, or use this one instead:
+
+```
+https://github.com/otaconnor/SnapshotCheck/releases/latest/download/repo.json
+```
+
+Add only one of the two. Dalamud gets updates from the address a plugin was installed from, so if you switch later, reinstall the plugin.
+
 Your own damage flying text must be turned on in the game's settings.
 
 ## Not covered
