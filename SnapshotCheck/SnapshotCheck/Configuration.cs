@@ -14,10 +14,12 @@ public enum CheckMode
 
 public sealed class Configuration : IPluginConfiguration
 {
+    public const float DefaultIconHeight = 24f;
+
     private const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
-    public float IconHeight { get; set; } = 24f;
+    public float IconHeight { get; set; } = DefaultIconHeight;
 
     /// <summary>Shown before the icons in each mode. Empty shows only the icons.</summary>
     public string MissText { get; set; } = "Missed";

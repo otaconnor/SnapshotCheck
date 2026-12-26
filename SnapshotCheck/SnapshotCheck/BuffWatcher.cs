@@ -10,6 +10,7 @@ public sealed unsafe class BuffWatcher
 {
     private readonly Dictionary<uint, int> indexByStatus = [];
     private readonly uint[] icons;
+    private readonly ulong onTarget;
 
     public BuffWatcher(BuffDef[] defs, IDataManager data)
     {
@@ -17,6 +18,8 @@ public sealed unsafe class BuffWatcher
         this.Tracker = new BuffTracker(defs);
         for (var i = 0; i < defs.Length; i++)
         {
+            if (defs[i].OnTarget)
+                this.onTarget |= 1UL << i;
             foreach (var status in defs[i].StatusIds)
                 this.indexByStatus.Add(status, i);
         }
@@ -31,6 +34,13 @@ public sealed unsafe class BuffWatcher
     public BuffDef[] Defs { get; }
 
     public BuffTracker Tracker { get; }
+
+    /// <summary>
+    /// Buffs that are up now, as bits: the player's own statuses, plus debuffs on any of the enemies.
+    /// </summary>
+    public ulong Active(ulong playerId, IReadOnlyCollection<ulong> enemyIds, double now) =>
+        (this.Tracker.ActiveAcross([playerId], now) & ~this.onTarget) |
+        (this.Tracker.ActiveAcross(enemyIds, now) & this.onTarget);
 
     public uint Icon(int buff) => this.icons[buff];
 

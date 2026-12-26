@@ -286,20 +286,29 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
         // Bosses often attack through an invisible helper that doesn't carry debuffs like Reprisal,
         // so for those look at every enemy being watched instead of the caster.
-        IReadOnlyCollection<ulong> enemies = caster is { IsTargetable: true }
+        ulong[] enemies = caster is { IsTargetable: true }
             ? [caster.GameObjectId]
-            : this.watchedEnemies.Keys;
+            : [.. this.watchedEnemies.Keys];
 
         this.Observe(player, player.EntityId, now);
         foreach (var id in enemies)
             this.ObserveEnemy(id, player.EntityId, now);
 
         var found = this.FindBuffs(this.Mitigation, player.GameObjectId, enemies, this.Config.MitigationWindowSeconds, now);
-        if (found.Count == 0)
-            return;
+        if (found.Count > 0)
+            this.AddHistory(this.Mitigation, found, action);
 
-        this.QueueIcons(this.Mitigation, found, damage, isAuto ? "" : action, now);
-        this.AddHistory(this.Mitigation, found, action);
+        // Mitigation used too late isn't up yet, so look again when the damage number appears.
+        LateCheck? late = null;
+        if (this.Config.MitigationMode == CheckMode.Misses)
+        {
+            var shown = found.Aggregate(0UL, (bits, f) => bits | (1UL << f.Buff));
+            var active = this.Mitigation.Active(player.GameObjectId, enemies, now);
+            late = new LateCheck(action, player.GameObjectId, enemies, active, shown);
+        }
+
+        if (found.Count > 0 || late != null)
+            this.QueueIcons(this.Mitigation, found, damage, isAuto ? "" : action, now, late);
     }
 
     private static (string Name, bool IsAuto) GetAction(uint actionId)
@@ -344,20 +353,45 @@ public sealed unsafe class Plugin : IDalamudPlugin
     }
 
     private void QueueIcons(
-        BuffWatcher watcher, List<(int Buff, double Late)> found, List<int> damage, string flyTextName, double now)
+        BuffWatcher watcher, List<(int Buff, double Late)> found, List<int> damage, string flyTextName, double now,
+        LateCheck? late = null)
     {
-        var icons = found.Select(f => watcher.Icon(f.Buff)).ToArray();
+        var hit = new PendingHit(this.TextFor(watcher), found.Select(f => watcher.Icon(f.Buff)).ToArray(), late);
         foreach (var value in damage)
-            this.pending.Add(value, flyTextName, this.TextFor(watcher), icons, now);
+            this.pending.Add(value, flyTextName, hit, now);
+    }
+
+    /// <summary>Mitigation that is up as the damage number appears, but went up after the snapshot.</summary>
+    private uint[] FindLate(LateCheck late, double now)
+    {
+        var gained = this.Mitigation.Tracker.Gained(
+            late.Active, this.Mitigation.Active(late.PlayerId, late.EnemyIds, now)) & ~late.Shown;
+        var buffs = Enumerable.Range(0, this.Mitigation.Defs.Length)
+            .Where(i => (gained & (1UL << i)) != 0 && this.Config.IsTracked(this.Mitigation.Defs[i]))
+            .ToArray();
+
+        // The mode may have changed since the snapshot, and the history only holds lines for the current one.
+        if (buffs.Length > 0 && !late.Logged && this.Config.MitigationMode == CheckMode.Misses)
+        {
+            this.AddHistory(this.Mitigation, late.Action, buffs.Select(i => this.Mitigation.Defs[i].Name + " (too late)"));
+            late.Logged = true;
+        }
+
+        return buffs.Select(this.Mitigation.Icon).ToArray();
     }
 
     private void AddHistory(BuffWatcher watcher, List<(int Buff, double Late)> found, string action)
     {
-        var mode = this.ModeOf(watcher);
-        var misses = mode == CheckMode.Misses;
+        var misses = this.ModeOf(watcher) == CheckMode.Misses;
+        this.AddHistory(
+            watcher, action, found.Select(f => watcher.Defs[f.Buff].Name + (misses ? $" (+{f.Late:0.00}s)" : "")));
+    }
+
+    private void AddHistory(BuffWatcher watcher, string action, IEnumerable<string> buffs)
+    {
         var line = $"{DateTime.Now:HH:mm:ss}  {(action.Length == 0 ? "(unnamed)" : action)}: " +
-                   string.Join(", ", found.Select(f => watcher.Defs[f.Buff].Name + (misses ? $" (+{f.Late:0.00}s)" : "")));
-        Log.Debug("{Mode}: {Line}", mode, line);
+                   string.Join(", ", buffs);
+        Log.Debug("{Mode}: {Line}", this.ModeOf(watcher), line);
         var history = this.HistoryOf(watcher);
         history.Insert(0, line);
         if (history.Count > 50)
@@ -377,12 +411,17 @@ public sealed unsafe class Plugin : IDalamudPlugin
             return;
 
         // Whether damage taken is passed as a negative number is undocumented, so accept either sign.
-        if (this.pending.Take(Math.Abs(val1), text1?.TextValue ?? "", Now) is not { } hit)
+        var now = Now;
+        if (this.pending.Take(Math.Abs(val1), text1?.TextValue ?? "", now) is not { } hit)
+            return;
+
+        var icons = hit.Late == null ? hit.Icons : [.. hit.Icons, .. this.FindLate(hit.Late, now)];
+        if (icons.Length == 0)
             return;
 
         // These kinds draw text2 as a small subtitle, and the overlay draws the icons after the text.
         // Keep whatever the game put there.
-        var label = hit.Text + this.markers.Create(hit.Icons, Now);
+        var label = hit.Text + this.markers.Create(icons, now);
         var existing = text2?.TextValue ?? "";
         text2 = existing.Length == 0 ? label : new SeStringBuilder().Append(text2!).AddText(" " + label).Build();
     }

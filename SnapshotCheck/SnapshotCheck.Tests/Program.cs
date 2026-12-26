@@ -83,21 +83,30 @@ foreach (var (from, to) in new[] { (kera, tauro), (tauro, kera) })
         ended.RecentlyLostAcross([1], 10.1, 3) is [var l] && l.Buff == from);
 }
 
+var slots = new BuffTracker(MitigationCatalog.All);
+var (rampart, reprisal) = (Mitigation("Rampart"), Mitigation("Reprisal"));
+Check("mitigation that went up after the snapshot is late",
+    slots.Gained(1UL << rampart, (1UL << rampart) | (1UL << reprisal)) == 1UL << reprisal);
+Check("mitigation up at the snapshot is not late, even if it ended since",
+    slots.Gained(1UL << rampart, 1UL << rampart) == 0 && slots.Gained(1UL << rampart, 0) == 0);
+Check("replacing mitigation that was up at the snapshot is not late", slots.Gained(1UL << kera, 1UL << tauro) == 0);
+Check("either Sage mitigation can be late on its own", slots.Gained(0, 1UL << tauro) == 1UL << tauro);
+
 var pruned = Expired();
 pruned.Prune(30, 10);
 Check("stale actors are pruned", pruned.RecentlyLost(1, 10.4, 1).Count == 0);
 
 var p = new PendingIcons();
-p.Add(5000, "Fester", "Missed", [0, 3], 0);
+p.Add(5000, "Fester", new("Missed", [0, 3]), 0);
 Check("different damage does not match", p.Take(5001, "Fester", 1) == null);
 Check("different action does not match", p.Take(5000, "Ruin III", 1) == null);
-Check("matching flying text gets its text and all missed buffs", p.Take(5000, "Fester", 1) is ("Missed", [0, 3]));
+Check("matching flying text gets its text and all missed buffs", p.Take(5000, "Fester", 1) is { Text: "Missed", Icons: [0, 3] });
 Check("a miss is used once", p.Take(5000, "Fester", 1) == null);
-p.Add(5000, "Fester", "Missed", [0, 3], 0);
+p.Add(5000, "Fester", new("Missed", [0, 3]), 0);
 Check("old misses expire", p.Take(5000, "Fester", 6) == null);
 
-p.Add(0, "Fester", "", [7], 0);
-Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is ("", [7]));
+p.Add(0, "Fester", new("", [7]), 0);
+Check("a fully absorbed hit matches a 0", p.Take(0, "Fester", 1) is { Text: "", Icons: [7] });
 
 byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
 var m = new IconMarkers();

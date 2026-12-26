@@ -4,7 +4,7 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FFXIV that shows whi
 
 The game decides which buffs apply to a hit at one instant, the snapshot, which is often earlier than when the damage number appears. Snapshot Check adds icons under the damage number, so you can see what counted.
 
-- **Check for Misses:** marks attacks that landed just after a damage buff ended, and hits you took just after mitigation ended.
+- **Check for Misses:** marks attacks that landed just after a damage buff ended, and hits you took just after mitigation ended or just before it went up.
 - **Check for Hits:** shows every tracked buff that applied to your attack, and all mitigation that applied to a hit you took.
 
 Damage buffs and mitigation each have their own mode, so you can check one for misses and the other for hits.

@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Plugin.Services;
@@ -71,9 +72,12 @@ public sealed unsafe class IconOverlay(IGameGui gameGui, ITextureProvider textur
             x += (width + TextGap) * scale;
         }
 
+        // Icons are centered on the subtitle up to the default size. Larger ones only grow downwards, because the
+        // damage number is right above.
         var height = iconHeight * scale;
+        var centeredHeight = Math.Min(iconHeight, Configuration.DefaultIconHeight);
         var position = ImGuiHelpers.MainViewport.Pos +
-                       new Vector2(x, node->ScreenY + (((node->Height * scale) - height) / 2));
+                       new Vector2(x, node->ScreenY + ((node->Height - centeredHeight) * scale / 2));
         var tint = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, alpha));
         var drawList = ImGui.GetBackgroundDrawList(ImGuiHelpers.MainViewport);
 

@@ -97,6 +97,23 @@ public sealed class BuffTracker
             .ToList();
     }
 
+    /// <summary>
+    /// Buffs in <paramref name="current"/> that were not in <paramref name="before"/>, as bits. One that replaced a
+    /// buff in <paramref name="before"/> is left out.
+    /// </summary>
+    public ulong Gained(ulong before, ulong current)
+    {
+        var gained = 0UL;
+        for (var added = current & ~before; added != 0; added &= added - 1)
+        {
+            var buff = BitOperations.TrailingZeroCount(added);
+            if ((before & this.sameSlot[buff]) == 0)
+                gained |= 1UL << buff;
+        }
+
+        return gained;
+    }
+
     public void Prune(double now, double maxAge)
     {
         foreach (var (id, state) in this.actors)

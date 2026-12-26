@@ -66,7 +66,8 @@ public sealed class ConfigWindow : Window
         ImGui.TextWrapped(
             "Shows what you just missed. If a damage buff ended shortly before your attack snapshotted, its icon " +
             "appears under that attack. If mitigation protecting you ended shortly before an enemy hit snapshotted, " +
-            "its icon appears under the damage you took. The \"Seconds after\" sliders set how recently it must have ended.");
+            "its icon appears under the damage you took. So does mitigation that went up after the snapshot, too late to " +
+            "reduce the hit, even though it was active when the damage appeared. The \"Seconds after\" sliders set how recently it must have ended.");
 
         Heading("Check for Hits");
         ImGui.TextWrapped(
@@ -110,7 +111,7 @@ public sealed class ConfigWindow : Window
         this.ModeButtons(this.plugin.Mitigation);
         ImGui.TextWrapped(this.ShowingHits(this.plugin.Mitigation)
             ? "Shows the mitigation, yours or an ally's, that applied to each hit you take."
-            : "Marks hits you took just after mitigation, yours or an ally's, ended.");
+            : "Marks hits that mitigation, yours or an ally's, just missed: it ended shortly before, or went up too late.");
         this.Checkbox("Enabled", this.Config.MitigationEnabled, v => this.Config.MitigationEnabled = v);
         this.WindowSlider(this.plugin.Mitigation, "Seconds after mitigation ends", this.Config.MitigationWindowSeconds, 15f, v => this.Config.MitigationWindowSeconds = v);
         this.Checkbox("Include enemy auto-attacks", this.Config.MitigationIncludeAutoAttacks, v => this.Config.MitigationIncludeAutoAttacks = v);
